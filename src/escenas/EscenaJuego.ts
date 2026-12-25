@@ -4,6 +4,7 @@ import datosPersonajesRaw from '../data/personajes.json';
 import datosEnemigosRaw from '../data/enemigos.json';
 import datosMejorasRaw from '../data/mejoras.json';
 import datosOficinaRaw from '../data/oficina.json';
+import datosTextosRaw from '../data/textos.json';
 import type {
   DatosEnemigo,
   DatosEquilibrio,
@@ -18,6 +19,7 @@ import { obtenerMargenesSeguros } from '../utils/pantalla';
 import { crearTexturasPixelArt } from '../utils/texturasProvisionales';
 import { colocarDecoracionOficina } from '../utils/decoracionOficina';
 import { formatearTiempo, registrarResultadoPartida } from '../utils/progreso';
+import { compartirResultado } from '../utils/compartir';
 import { sonido } from '../utils/sonido';
 import { SistemaArmas, type ObjetivoCombate } from '../sistemas/SistemaArmas';
 import { SistemaSabor } from '../sistemas/SistemaSabor';
@@ -27,6 +29,18 @@ const personajes = datosPersonajesRaw as DatosPersonaje[];
 const enemigosLista = datosEnemigosRaw as DatosEnemigo[];
 const mejorasLista = datosMejorasRaw as DatosMejora[];
 const oficina = datosOficinaRaw as DatosOficina;
+
+interface DatosTextosJuego {
+  victoria: {
+    titulo: string;
+    mensaje: string;
+    ganchoCapitulo2: string;
+  };
+  frasesDerrota: string[];
+  veredictosOliver: Array<{ minTareas: number; texto: string }>;
+}
+
+const textos = datosTextosRaw as DatosTextosJuego;
 
 const mapaEnemigos = new Map<string, DatosEnemigo>(enemigosLista.map((e) => [e.id, e]));
 
@@ -192,10 +206,11 @@ export class EscenaJuego extends Phaser.Scene {
   }> = [];
   private atajosMejora?: (evento: KeyboardEvent) => void;
 
-  // Pantalla de fin de partida / victoria
+  // Pantalla de fin de partida / victoria (soporta desplazamiento X e Y desde el centro)
   private fondoFinPartida?: Phaser.GameObjects.Rectangle;
   private elementosFinPartida: Array<{
     objeto: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+    offsetX?: number;
     offsetY: number;
   }> = [];
 
@@ -238,6 +253,8 @@ export class EscenaJuego extends Phaser.Scene {
       ['sprite_dani_urgente', `sprites/${equilibrio.secundarios.dani_urgente.sprite}`],
       ['sprite_don_javier', `sprites/${equilibrio.secundarios.don_javier.sprite}`],
       ['sprite_elefante', `sprites/${equilibrio.elefante.sprite}`],
+      ['sprite_quino', `sprites/${equilibrio.secundarios.quino.sprite}`],
+      ['sprite_alex_cruzado', `sprites/${equilibrio.secundarios.alex_cruzado.sprite}`],
     ];
 
     for (const [clave, ruta] of clavesSprites) {
@@ -1009,7 +1026,7 @@ export class EscenaJuego extends Phaser.Scene {
     if (this.fondoFinPartida) {
       this.fondoFinPartida.setPosition(centroX, cy).setSize(ancho, alto);
       for (const item of this.elementosFinPartida) {
-        item.objeto.setPosition(centroX, cy + item.offsetY);
+        item.objeto.setPosition(centroX + (item.offsetX ?? 0), cy + item.offsetY);
       }
     }
   }
@@ -1539,7 +1556,7 @@ export class EscenaJuego extends Phaser.Scene {
     const pos = this.calcularPosicionFueraDeVista();
     const textura = this.textures.exists('sprite_balero') ? 'sprite_balero' : 'jefe_balero_respaldo';
 
-    const sombra = this.add.image(pos.x, pos.y - 2, 'sombra_pies').setScale(2.1).setDepth(21);
+    const sombra = this.add.image(pos.x, pos.y - 2, 'sombra_pies').setScale(1.6).setDepth(21);
 
     const sprite = this.physics.add
       .sprite(pos.x, pos.y, textura)
@@ -1549,7 +1566,7 @@ export class EscenaJuego extends Phaser.Scene {
     const escalaBase = cfg.altoSpritePantalla / sprite.height;
     sprite.setScale(escalaBase);
 
-    const radioMundo = 32;
+    const radioMundo = 25;
     const radioTextura = Math.max(12, Math.round(radioMundo / escalaBase));
     const cuerpo = sprite.body as Phaser.Physics.Arcade.Body;
     cuerpo.setCircle(
@@ -2174,7 +2191,7 @@ export class EscenaJuego extends Phaser.Scene {
       }
     });
 
-    // Atajos en modo debug: I (invencible), B (Balero), L (+1 nivel),
+    // Atajos en modo debug: I (invencible), B (Balero), L (+1 nivel), V (vista victoria),
     // U (actualización InNube), J (interrupción jefe), Q (Quino), D (secundario enemigo)
     if (this.input.keyboard) {
       this.handlerTeclasDebug = (ev: KeyboardEvent) => {
@@ -2183,6 +2200,7 @@ export class EscenaJuego extends Phaser.Scene {
         if (k === 'i') this.alternarInvencibleDebug();
         else if (k === 'b') this.saltarAJefeDebug();
         else if (k === 'l') this.sumarXP(this.xpSiguiente);
+        else if (k === 'v') this.finalizarPartida(true);
         else if (k === 'u') this.sistemaSabor.dispararActualizacion(this.tiempoSobrevividoMs);
         else if (k === 'j') this.sistemaSabor.iniciarInterrupcionJefe(this.tiempoSobrevividoMs);
         else if (k === 'q') this.sistemaSabor.invocarQuino(this.tiempoSobrevividoMs);
@@ -2338,6 +2356,17 @@ export class EscenaJuego extends Phaser.Scene {
     }
   }
 
+  private obtenerVeredictoOliver(tareasGantt: number): string {
+    const ordenados = [...textos.veredictosOliver].sort((a, b) => a.minTareas - b.minTareas);
+    let elegido = ordenados[0]?.texto ?? '¿Está el Gantt?';
+    for (const v of ordenados) {
+      if (tareasGantt >= v.minTareas) {
+        elegido = v.texto;
+      }
+    }
+    return elegido;
+  }
+
   private finalizarPartida(victoria: boolean): void {
     this.partidaTerminada = true;
     this.joystick.establecerHabilitado(false);
@@ -2357,16 +2386,18 @@ export class EscenaJuego extends Phaser.Scene {
       victoria
     );
 
+    const tareasGantt = this.sistemaSabor.obtenerTareasGanttCompletadas();
+    const veredictoOliver = this.obtenerVeredictoOliver(tareasGantt);
     const totalMejoras = Object.values(this.nivelesMejoras).reduce((a, b) => a + b, 0);
-    const frasesDerrota = [
-      '«En mi local funcionaba...»',
-      '«¿Quién ha desplegado un viernes?»',
-      '«Faltó imputar las horas del Gantt»',
-      '«Esto no es culpa mía»',
-    ];
-    const fraseFinal = victoria
-      ? '«Balero derrotado... pero el elefante sigue creciendo...»'
-      : Phaser.Utils.Array.GetRandom(frasesDerrota);
+
+    const textoCompartir = [
+      '🎮 La Actualización (I+D+i)',
+      victoria
+        ? `🏆 ¡VICTORIA! con ${this.personajeActual.nombre} (Nv. ${this.nivel})`
+        : `💥 Aguanté ${this.textoTiempo.text} con ${this.personajeActual.nombre} (Nv. ${this.nivel})`,
+      `⏱️ ${this.textoTiempo.text} · 🐛 ${this.enemigosEliminados} incidencias · 📊 Gantt: ${tareasGantt}`,
+      `📋 Oliver dice: «${veredictoOliver}»`,
+    ].join('\n');
 
     const ancho = this.scale.width;
     const alto = this.scale.height;
@@ -2374,19 +2405,22 @@ export class EscenaJuego extends Phaser.Scene {
     const cy = Math.round(alto / 2);
 
     this.fondoFinPartida = this.add
-      .rectangle(cx, cy, ancho, alto, 0x020617, 0.82)
+      .rectangle(cx, cy, ancho, alto, 0x020617, 0.84)
       .setScrollFactor(0)
       .setDepth(200);
 
+    const altoTarjeta = victoria ? 516 : 458;
     const colorBorde = victoria ? 0x22c55e : 0xef4444;
     const tarjeta = this.add
-      .rectangle(cx, cy, 312, 412, 0x0f172a, 0.97)
+      .rectangle(cx, cy, 322, altoTarjeta, 0x0f172a, 0.97)
       .setStrokeStyle(3, colorBorde, 0.98)
       .setScrollFactor(0)
       .setDepth(201);
 
+    const yTop = -Math.round(altoTarjeta / 2);
+
     const titulo = this.add
-      .text(cx, cy - 174, victoria ? '¡VICTORIA!' : 'FIN DE PARTIDA', {
+      .text(cx, cy + yTop + 26, victoria ? textos.victoria.titulo : 'FIN DE PARTIDA', {
         fontFamily: 'monospace',
         fontSize: '21px',
         fontStyle: 'bold',
@@ -2396,38 +2430,114 @@ export class EscenaJuego extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(202);
 
+    const mensajeEditable = victoria
+      ? textos.victoria.mensaje
+      : Phaser.Utils.Array.GetRandom(textos.frasesDerrota);
+
     const subtitulo = this.add
-      .text(cx, cy - 148, fraseFinal, {
+      .text(cx, cy + yTop + 56, mensajeEditable, {
         fontFamily: 'monospace',
         fontSize: '9px',
         fontStyle: 'bold',
-        color: victoria ? '#fde047' : '#94a3b8',
+        color: victoria ? '#fef08a' : '#94a3b8',
         align: 'center',
-        wordWrap: { width: 282 },
+        wordWrap: { width: 292 },
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(202);
 
-    // Retrato del personaje jugado en la pantalla final
+    this.elementosFinPartida = [
+      { objeto: tarjeta, offsetY: 0 },
+      { objeto: titulo, offsetY: yTop + 26 },
+      { objeto: subtitulo, offsetY: yTop + 56 },
+    ];
+
+    // Retrato del personaje (+ el elefante en victoria con el gancho del Capítulo 2)
     const claveSprite = `sprite_${this.personajeActual.id}`;
     const texturaRetrato = this.textures.exists(claveSprite)
       ? claveSprite
       : `jugador_${this.personajeActual.id}`;
-    const retrato = this.add
-      .image(cx, cy - 82, texturaRetrato)
-      .setOrigin(0.5, 0.5)
+
+    const yRetrato = yTop + 124;
+    if (victoria && this.textures.exists('sprite_elefante')) {
+      const retrato = this.add
+        .image(cx - 56, cy + yRetrato, texturaRetrato)
+        .setOrigin(0.5, 0.5)
+        .setScrollFactor(0)
+        .setDepth(202);
+      retrato.setScale(80 / retrato.height);
+
+      const elefanteVic = this.add
+        .image(cx + 56, cy + yRetrato, 'sprite_elefante')
+        .setOrigin(0.5, 0.5)
+        .setScrollFactor(0)
+        .setDepth(202);
+      elefanteVic.setScale(82 / elefanteVic.height);
+
+      const ganchoCap2 = this.add
+        .text(cx, cy + yTop + 178, textos.victoria.ganchoCapitulo2, {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#e879f9',
+          backgroundColor: '#2e1065',
+          padding: { left: 8, right: 8, top: 4, bottom: 4 },
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(202);
+
+      this.elementosFinPartida.push(
+        { objeto: retrato, offsetX: -56, offsetY: yRetrato },
+        { objeto: elefanteVic, offsetX: 56, offsetY: yRetrato },
+        { objeto: ganchoCap2, offsetY: yTop + 178 }
+      );
+    } else {
+      const retrato = this.add
+        .image(cx, cy + yRetrato, texturaRetrato)
+        .setOrigin(0.5, 0.5)
+        .setScrollFactor(0)
+        .setDepth(202);
+      retrato.setScale(82 / retrato.height);
+      this.elementosFinPartida.push({ objeto: retrato, offsetY: yRetrato });
+    }
+
+    const yBloque = victoria ? yTop + 216 : yTop + 184;
+
+    // Veredicto de Oliver según tareas del Gantt cumplidas
+    const cajaOliver = this.add
+      .rectangle(cx, cy + yBloque + 16, 292, 46, 0x1e293b, 0.96)
+      .setStrokeStyle(1, 0xf59e0b, 0.95)
       .setScrollFactor(0)
       .setDepth(202);
-    retrato.setScale(92 / retrato.height);
+
+    const textoOliver = this.add
+      .text(
+        cx,
+        cy + yBloque + 16,
+        `VEREDICTO DE OLIVER (Gantt: ${tareasGantt})\n«${veredictoOliver}»`,
+        {
+          fontFamily: 'monospace',
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color: '#fde68a',
+          align: 'center',
+          wordWrap: { width: 276 },
+          lineSpacing: 3,
+        }
+      )
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(203);
 
     const badgeRecord = this.add
       .text(
         cx,
-        cy - 22,
+        cy + yBloque + 56,
         esNuevoRecordTiempo
           ? `★ ¡NUEVO RÉCORD! (${formatearTiempo(progreso.mejorTiempoS)})`
-          : `Mejor marca: ${formatearTiempo(progreso.mejorTiempoS)} · Victorias: ${progreso.victorias}`,
+          : `Mejor: ${formatearTiempo(progreso.mejorTiempoS)} · Victorias: ${progreso.victorias}`,
         {
           fontFamily: 'monospace',
           fontSize: '10px',
@@ -2442,31 +2552,65 @@ export class EscenaJuego extends Phaser.Scene {
     const resumen = this.add
       .text(
         cx,
-        cy + 20,
-        `${this.personajeActual.nombre} · Nivel ${this.nivel} · Mejoras: ${totalMejoras}\nTiempo: ${this.textoTiempo.text} · Incidencias: ${this.enemigosEliminados}`,
+        cy + yBloque + 84,
+        `${this.personajeActual.nombre} (Nv. ${this.nivel}) · Mejoras: ${totalMejoras}\nTiempo: ${this.textoTiempo.text} · Incidencias: ${this.enemigosEliminados}`,
         {
           fontFamily: 'monospace',
-          fontSize: '11px',
+          fontSize: '10px',
           color: '#f8fafc',
           align: 'center',
-          lineSpacing: 6,
+          lineSpacing: 4,
         }
       )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(202);
 
+    const yBotones = yBloque + 130;
+
+    // Botón Compartir resultado (Web Share móvil o portapapeles)
+    const botonCompartir = this.add
+      .rectangle(cx, cy + yBotones, 236, 36, 0x0284c7, 1)
+      .setStrokeStyle(2, 0x7dd3fc, 1)
+      .setScrollFactor(0)
+      .setDepth(204)
+      .setInteractive({ useHandCursor: true });
+
+    const textoCompartirBtn = this.add
+      .text(cx, cy + yBotones, 'COMPARTIR RESULTADO', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(205);
+
+    botonCompartir.on('pointerover', () => botonCompartir.setFillStyle(0x0369a1, 1));
+    botonCompartir.on('pointerout', () => botonCompartir.setFillStyle(0x0284c7, 1));
+    botonCompartir.on('pointerdown', () => {
+      void compartirResultado(textoCompartir).then((res) => {
+        if (!textoCompartirBtn.active) return;
+        if (res === 'copiado') textoCompartirBtn.setText('✓ ¡COPIADO AL PORTAPAPELES!');
+        else if (res === 'compartido') textoCompartirBtn.setText('✓ ¡COMPARTIDO!');
+        this.time.delayedCall(2000, () => {
+          if (textoCompartirBtn.active) textoCompartirBtn.setText('COMPARTIR RESULTADO');
+        });
+      });
+    });
+
     const botonReintentar = this.add
-      .rectangle(cx, cy + 84, 224, 40, 0x16a34a, 1)
+      .rectangle(cx, cy + yBotones + 46, 236, 38, 0x16a34a, 1)
       .setStrokeStyle(2, 0x86efac, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoReintentar = this.add
-      .text(cx, cy + 84, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
+      .text(cx, cy + yBotones + 46, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
         fontFamily: 'monospace',
-        fontSize: '14px',
+        fontSize: '13px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
@@ -2482,16 +2626,16 @@ export class EscenaJuego extends Phaser.Scene {
     });
 
     const botonPersonajes = this.add
-      .rectangle(cx, cy + 132, 224, 34, 0x1e293b, 1)
-      .setStrokeStyle(2, 0x64748b, 1)
+      .rectangle(cx - 60, cy + yBotones + 92, 114, 32, 0x1e293b, 1)
+      .setStrokeStyle(1, 0x64748b, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoPersonajes = this.add
-      .text(cx, cy + 132, 'CAMBIAR PERSONAJE', {
+      .text(cx - 60, cy + yBotones + 92, 'PERSONAJES', {
         fontFamily: 'monospace',
-        fontSize: '11px',
+        fontSize: '10px',
         fontStyle: 'bold',
         color: '#e2e8f0',
       })
@@ -2499,22 +2643,17 @@ export class EscenaJuego extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(205);
 
-    botonPersonajes.on('pointerover', () => botonPersonajes.setFillStyle(0x334155, 1));
-    botonPersonajes.on('pointerout', () => botonPersonajes.setFillStyle(0x1e293b, 1));
-    botonPersonajes.on('pointerdown', () => {
-      botonPersonajes.setFillStyle(0x475569, 1);
-      this.irASeleccion();
-    });
+    botonPersonajes.on('pointerdown', () => this.irASeleccion());
 
     const botonInicio = this.add
-      .rectangle(cx, cy + 174, 224, 30, 0x0f172a, 1)
+      .rectangle(cx + 60, cy + yBotones + 92, 114, 32, 0x0f172a, 1)
       .setStrokeStyle(1, 0x475569, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoInicio = this.add
-      .text(cx, cy + 174, 'VOLVER AL INICIO', {
+      .text(cx + 60, cy + yBotones + 92, 'INICIO', {
         fontFamily: 'monospace',
         fontSize: '10px',
         fontStyle: 'bold',
@@ -2524,26 +2663,24 @@ export class EscenaJuego extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(205);
 
-    botonInicio.on('pointerover', () => botonInicio.setFillStyle(0x1e293b, 1));
-    botonInicio.on('pointerout', () => botonInicio.setFillStyle(0x0f172a, 1));
     botonInicio.on('pointerdown', () => {
       if (this.partidaTerminada) this.scene.start('EscenaInicio');
     });
 
-    this.elementosFinPartida = [
-      { objeto: tarjeta, offsetY: 0 },
-      { objeto: titulo, offsetY: -174 },
-      { objeto: subtitulo, offsetY: -148 },
-      { objeto: retrato, offsetY: -82 },
-      { objeto: badgeRecord, offsetY: -22 },
-      { objeto: resumen, offsetY: 20 },
-      { objeto: botonReintentar, offsetY: 84 },
-      { objeto: textoReintentar, offsetY: 84 },
-      { objeto: botonPersonajes, offsetY: 132 },
-      { objeto: textoPersonajes, offsetY: 132 },
-      { objeto: botonInicio, offsetY: 174 },
-      { objeto: textoInicio, offsetY: 174 },
-    ];
+    this.elementosFinPartida.push(
+      { objeto: cajaOliver, offsetY: yBloque + 16 },
+      { objeto: textoOliver, offsetY: yBloque + 16 },
+      { objeto: badgeRecord, offsetY: yBloque + 56 },
+      { objeto: resumen, offsetY: yBloque + 84 },
+      { objeto: botonCompartir, offsetY: yBotones },
+      { objeto: textoCompartirBtn, offsetY: yBotones },
+      { objeto: botonReintentar, offsetY: yBotones + 46 },
+      { objeto: textoReintentar, offsetY: yBotones + 46 },
+      { objeto: botonPersonajes, offsetX: -60, offsetY: yBotones + 92 },
+      { objeto: textoPersonajes, offsetX: -60, offsetY: yBotones + 92 },
+      { objeto: botonInicio, offsetX: 60, offsetY: yBotones + 92 },
+      { objeto: textoInicio, offsetX: 60, offsetY: yBotones + 92 }
+    );
 
     if (this.input.keyboard) {
       this.input.keyboard.once('keydown-SPACE', this.reiniciarPartida, this);

@@ -1,0 +1,36 @@
+{
+  "intro": [
+    "InNube ha anunciado una actualización.",
+    "Es viernes.",
+    "Son las 14:55."
+  ],
+  "victoria": {
+    "titulo": "¡VICTORIA!",
+    "mensaje": "¡Producción a salvo! Feliz Navidad y feliz 5 de enero al mejor departamento de I+D+i.",
+    "ganchoCapitulo2": "Capítulo 2: Community. Próximamente"
+  },
+  "frasesDerrota": [
+    "«En mi local funcionaba...»",
+    "«¿Quién ha desplegado un viernes?»",
+    "«Faltó imputar las horas del Gantt»",
+    "«Esto no es culpa mía»"
+  ],
+  "veredictosOliver": [
+    {
+      "minTareas": 0,
+      "texto": "¿Y el Gantt? ¡Ni una sola tarea cerrada!"
+    },
+    {
+      "minTareas": 1,
+      "texto": "Algo has imputado... pero falta actualizar el Gantt."
+    },
+    {
+      "minTareas": 2,
+      "texto": "No está mal, el Gantt aguanta... de momento."
+    },
+    {
+      "minTareas": 4,
+      "texto": "¡Gantt impecable! Casi me emociono."
+    }
+  ]
+}

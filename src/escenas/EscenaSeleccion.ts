@@ -92,13 +92,15 @@ export class EscenaSeleccion extends Phaser.Scene {
       }
     }
 
-    // Precargar robot de Juanlu, jefe Balero y sprites de Fase 3 disponibles
+    // Precargar robot de Juanlu, jefe Balero y sprites de Fase 3/4 disponibles
     const extras: Array<[string, string]> = [
       ['sprite_juanlu_robot', 'sprites/juanlu_robot.png'],
       ['sprite_balero', 'sprites/balero.png'],
       ['sprite_dani_urgente', 'sprites/dani_urgente.png'],
       ['sprite_don_javier', 'sprites/don_javier.png'],
       ['sprite_elefante', 'sprites/elefante.png'],
+      ['sprite_quino', 'sprites/quino.png'],
+      ['sprite_alex_cruzado', 'sprites/alex_cruzado.png'],
     ];
     for (const [clave, ruta] of extras) {
       if (!this.textures.exists(clave)) {

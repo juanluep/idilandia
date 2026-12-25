@@ -83,7 +83,7 @@
     "vida": 1150,
     "velocidad": 40,
     "dano": 16,
-    "altoSpritePantalla": 136,
+    "altoSpritePantalla": 102,
     "frasesEntrada": [
       "Balero arregla",
       "Esto no es culpa mía"

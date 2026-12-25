@@ -284,8 +284,7 @@ export class EscenaInicio extends Phaser.Scene {
   }
 
   private irASeleccion(): void {
-    const progreso = cargarProgreso();
-    this.scene.start('EscenaSeleccion', { personajeId: progreso.ultimoPersonajeId });
+    this.scene.start('EscenaIntro');
   }
 
   private alRedimensionar(gameSize: Phaser.Structs.Size): void {

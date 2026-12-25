@@ -125,6 +125,7 @@ export class SistemaSabor {
 
   // Gantt y relojes
   private relojesRecogidos = 0;
+  private tareasGanttCompletadas = 0;
   private tiempoRestanteGanttMs = 40000;
   private acumuladorRelojMs = 2000;
   private relojesEnSuelo: RelojPickup[] = [];
@@ -323,15 +324,18 @@ export class SistemaSabor {
         r.halo.destroy();
         this.relojesEnSuelo.splice(i, 1);
 
-        this.relojesRecogidos += 1;
+        this.relojesRecogidos = Math.min(cfg.relojes_por_tarea, this.relojesRecogidos + 1);
         sonido.relojGantt();
         this.mostrarTextoFlotante(rx, ry - 12, '+1h imputada', '#fde047');
 
         if (this.relojesRecogidos >= cfg.relojes_por_tarea) {
+          this.tareasGanttCompletadas += 1;
           this.relojesRecogidos = 0;
           this.tiempoRestanteGanttMs = cfg.duracion_tarea_s * 1000;
           this.ctx.mostrarAlerta('¡GANTT AL DÍA! +1 mejora gratis', '#4ade80', 2400);
           this.ctx.otorgarMejoraGratis();
+          // Evitar sumar relojes extra en el mismo fotograma que sobrepasen el tope
+          break;
         }
       }
     }
@@ -373,14 +377,19 @@ export class SistemaSabor {
       0,
       1
     );
-    const progresoRelojes = this.relojesRecogidos / Math.max(1, cfg.relojes_por_tarea);
+    const recogidosLimitados = Phaser.Math.Clamp(this.relojesRecogidos, 0, cfg.relojes_por_tarea);
+    const progresoRelojes = recogidosLimitados / Math.max(1, cfg.relojes_por_tarea);
     const retrasado = proporcionTiempo < 0.35 && progresoRelojes < 0.75;
     return {
-      recogidos: this.relojesRecogidos,
+      recogidos: recogidosLimitados,
       objetivo: cfg.relojes_por_tarea,
       proporcionTiempo,
       retrasado,
     };
+  }
+
+  public obtenerTareasGanttCompletadas(): number {
+    return this.tareasGanttCompletadas;
   }
 
   private elegirJefeInterruptor(): 'oliver' | 'cesar' {
