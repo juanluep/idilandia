@@ -36,42 +36,42 @@
   "oleadas": [
     {
       "desde_s": 0,
-      "cada_s": 1.5,
+      "cada_s": 2.0,
       "cantidad": 1,
       "tipos": ["bug"]
     },
     {
       "desde_s": 30,
-      "cada_s": 1.05,
+      "cada_s": 1.45,
       "cantidad": 1,
       "tipos": ["bug", "correo"]
     },
     {
       "desde_s": 60,
-      "cada_s": 0.92,
-      "cantidad": 2,
+      "cada_s": 1.1,
+      "cantidad": 1,
       "tipos": ["bug", "correo", "ticket"]
     },
     {
-      "desde_s": 95,
-      "cada_s": 0.82,
+      "desde_s": 100,
+      "cada_s": 1.35,
       "cantidad": 2,
       "tipos": ["bug", "correo", "ticket", "cron_caido"]
     },
     {
-      "desde_s": 140,
-      "cada_s": 0.74,
+      "desde_s": 145,
+      "cada_s": 1.15,
       "cantidad": 2,
       "tipos": ["correo", "ticket", "cron_caido"]
     },
     {
-      "desde_s": 180,
-      "cada_s": 0.65,
-      "cantidad": 3,
+      "desde_s": 185,
+      "cada_s": 0.98,
+      "cantidad": 2,
       "tipos": ["correo", "ticket", "cron_caido"]
     }
   ],
-  "maxEnemigosEnPantalla": 80,
+  "maxEnemigosEnPantalla": 45,
   "margenFueraDeVista": 48,
   "excelGiganteEnS": [120, 180],
   "jefeFinal": {
@@ -80,9 +80,9 @@
     "titulo": "La Gran Actualización",
     "sprite": "balero.png",
     "aparece_s": 210,
-    "vida": 1450,
-    "velocidad": 42,
-    "dano": 18,
+    "vida": 1150,
+    "velocidad": 40,
+    "dano": 16,
     "altoSpritePantalla": 136,
     "frasesEntrada": [
       "Balero arregla",
