@@ -45,7 +45,7 @@ interface ProyectilActivo {
   alcanceMaximo: number;
   velocidadGiro: number;
   rebotesRestantes: number;
-  perforante: boolean;
+  perforacionesRestantes: number;
   golpeados: Set<ObjetivoCombate>;
 }
 
@@ -108,6 +108,7 @@ export class SistemaArmas {
   private inicializarTipoArma(): void {
     const tipo = this.ctx.personaje.arma.tipo;
     if (tipo === 'orbita') {
+      // 2 proyectiles orbitando con barrido ceñido y cobertura interior (4 para Enrique Nv.5)
       this.sincronizarOrbitas(2);
     } else if (tipo === 'apoyo') {
       this.crearRobotApoyo(-46, -34);
@@ -240,13 +241,14 @@ export class SistemaArmas {
 
     // Juan Nv. 5 ("Tapa extra"): dispara 2 montaditos en abanico
     if (id === 'juan' && stats.especialActivo) {
-      this.lanzarProyectil(origenX, origenY, anguloBase - 0.2, stats, false, false);
-      this.lanzarProyectil(origenX, origenY, anguloBase + 0.2, stats, false, false);
+      this.lanzarProyectil(origenX, origenY, anguloBase - 0.18, stats, false, 0);
+      this.lanzarProyectil(origenX, origenY, anguloBase + 0.18, stats, false, 0);
       return;
     }
 
-    const perforante = id === 'oliver' && stats.especialActivo;
-    this.lanzarProyectil(origenX, origenY, anguloBase, stats, esRebote, perforante);
+    // Oliver atraviesa 1 enemigo de base e infinitos al nivel 5 ("Hito cumplido")
+    const perforaciones = id === 'oliver' ? (stats.especialActivo ? 99 : 1) : 0;
+    this.lanzarProyectil(origenX, origenY, anguloBase, stats, esRebote, perforaciones);
   }
 
   private lanzarProyectil(
@@ -255,7 +257,7 @@ export class SistemaArmas {
     angulo: number,
     stats: EstadisticasArma,
     esRebote: boolean,
-    perforante: boolean
+    perforacionesRestantes: number
   ): void {
     const arma = this.ctx.personaje.arma;
     const velocidad = arma.velocidadProyectil || 330;
@@ -268,7 +270,7 @@ export class SistemaArmas {
     const gira = esRebote || this.ctx.personaje.id === 'enrique';
     sprite.setRotation(gira ? 0 : angulo);
 
-    const rebotesBase = esRebote ? 2 : 0;
+    const rebotesBase = esRebote ? (this.ctx.personaje.id === 'pablo' ? 3 : 2) : 0;
     const bonusRuben = esRebote && this.ctx.personaje.id === 'ruben' && stats.especialActivo ? 3 : 0;
 
     this.proyectiles.push({
@@ -282,7 +284,7 @@ export class SistemaArmas {
       alcanceMaximo: arma.alcance * stats.escalaAtaque * (esRebote ? 1.8 : 1.18),
       velocidadGiro: gira ? 11 : 0,
       rebotesRestantes: rebotesBase + bonusRuben,
-      perforante,
+      perforacionesRestantes,
       golpeados: new Set<ObjetivoCombate>(),
     });
   }
@@ -321,7 +323,7 @@ export class SistemaArmas {
       const dx = enemigo.x - cx;
       const dy = enemigo.y - cy;
       if (dx * dx + dy * dy <= radioSq) {
-        this.ctx.danarObjetivo(enemigo, stats.dano, cx, cy, 110);
+        this.ctx.danarObjetivo(enemigo, stats.dano, cx, cy, 130);
       }
     }
   }
@@ -333,39 +335,46 @@ export class SistemaArmas {
 
     const jugador = this.ctx.obtenerJugador();
     const alcance = this.ctx.personaje.arma.alcance * stats.escalaAtaque;
-    const cercanos = this.ctx
-      .obtenerEnemigosActivos()
-      .filter((e) => Phaser.Math.Distance.Between(jugador.x, jugador.y, e.x, e.y) <= alcance + 45);
+    const activos = this.ctx.obtenerEnemigosActivos();
+    const cercanos = activos.filter(
+      (e) => Phaser.Math.Distance.Between(jugador.x, jugador.y - 26, e.x, e.y) <= alcance + 50
+    );
 
     let tx: number;
     let ty: number;
-    if (cercanos.length > 0 && Math.random() < 0.72) {
-      const elegido = Phaser.Utils.Array.GetRandom(cercanos);
-      tx = elegido.x + Phaser.Math.Between(-24, 24);
-      ty = elegido.y + Phaser.Math.Between(-24, 24);
+    if (cercanos.length > 0 && Math.random() < 0.82) {
+      // Priorizar al enemigo más amenazante cerca de César para que nunca quede vendido
+      cercanos.sort(
+        (a, b) =>
+          Phaser.Math.Distance.Between(jugador.x, jugador.y, a.x, a.y) -
+          Phaser.Math.Distance.Between(jugador.x, jugador.y, b.x, b.y)
+      );
+      const elegido = Math.random() < 0.65 ? cercanos[0] : Phaser.Utils.Array.GetRandom(cercanos);
+      tx = elegido.x + Phaser.Math.Between(-18, 18);
+      ty = elegido.y + Phaser.Math.Between(-18, 18);
     } else {
       const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const dist = Phaser.Math.FloatBetween(42, alcance);
+      const dist = Phaser.Math.FloatBetween(36, alcance);
       tx = Phaser.Math.Clamp(jugador.x + Math.cos(ang) * dist, 48, this.ctx.anchoMundo - 48);
       ty = Phaser.Math.Clamp(jugador.y + Math.sin(ang) * dist, 180, this.ctx.altoMundo - 48);
     }
 
-    const radio = 50 * stats.escalaAtaque;
+    const radio = 58 * stats.escalaAtaque;
     const graficos = this.ctx.escena.add.graphics().setDepth(14);
     const icono = this.ctx.escena.add
       .image(tx, ty, this.claveProyectil)
       .setDepth(15)
-      .setScale(1.15 * stats.escalaAtaque)
+      .setScale(1.2 * stats.escalaAtaque)
       .setAlpha(0.85);
 
     this.zonas.push({
       x: tx,
       y: ty,
       radio,
-      dano: stats.dano * 0.65,
-      expiraEnMs: this.tiempoMs + 2100,
+      dano: stats.dano * 0.68,
+      expiraEnMs: this.tiempoMs + 1950,
       siguienteTickMs: this.tiempoMs,
-      intervaloTickMs: 420,
+      intervaloTickMs: 440,
       graficos,
       icono,
       color: 0xc084fc,
@@ -375,38 +384,57 @@ export class SistemaArmas {
   private actualizarOrbitas(deltaMs: number, stats: EstadisticasArma): void {
     const jugador = this.ctx.obtenerJugador();
     const cx = jugador.x;
-    const cy = jugador.y - 30;
-    const factorVel = Math.max(0.7, 500 / Math.max(180, stats.recargaMs));
-    this.anguloOrbita += (deltaMs / 1000) * 3.1 * factorVel;
+    const cy = jugador.y - 32;
+    const factorVel = Math.max(0.85, 480 / Math.max(180, stats.recargaMs));
+    this.anguloOrbita += (deltaMs / 1000) * 3.6 * factorVel;
 
     const radioOrbita = this.ctx.personaje.arma.alcance * stats.escalaAtaque;
-    const radioImpacto = 20 * stats.escalaAtaque;
+    const radioImpactoOrb = 26 * stats.escalaAtaque;
+    // Cobertura interior para dañar también a los enemigos pegados al jugador (sin punto ciego)
+    const radioCuerpoACuerpo = 32 * stats.escalaAtaque;
+    const cooldownGolpeMs = Math.max(260, stats.recargaMs * 0.95);
     const enemigos = this.ctx.obtenerEnemigosActivos();
 
+    const posicionesOrbs: Array<{ x: number; y: number }> = [];
     for (let i = 0; i < this.orbitas.length; i++) {
       const ang = this.anguloOrbita + (Math.PI * 2 * i) / this.orbitas.length;
       const ox = cx + Math.cos(ang) * radioOrbita;
       const oy = cy + Math.sin(ang) * radioOrbita;
-      const orb = this.orbitas[i];
-      orb.setPosition(ox, oy).setScale(stats.escalaAtaque).setRotation(ang * 1.4);
+      posicionesOrbs.push({ x: ox, y: oy });
+      this.orbitas[i]
+        .setPosition(ox, oy)
+        .setScale(1.08 * stats.escalaAtaque)
+        .setRotation(ang * 1.6);
+    }
 
-      for (const enemigo of enemigos) {
-        if (!enemigo.active) continue;
-        const listoEn = this.cooldownOrbitaPorObjetivo.get(enemigo) ?? 0;
-        if (this.tiempoMs < listoEn) continue;
+    for (const enemigo of enemigos) {
+      if (!enemigo.active) continue;
+      const listoEn = this.cooldownOrbitaPorObjetivo.get(enemigo) ?? 0;
+      if (this.tiempoMs < listoEn) continue;
 
-        const dist = Phaser.Math.Distance.Between(ox, oy, enemigo.x, enemigo.y);
-        if (dist <= radioImpacto + 14) {
-          this.cooldownOrbitaPorObjetivo.set(enemigo, this.tiempoMs + stats.recargaMs);
-          this.ctx.danarObjetivo(enemigo, stats.dano, cx, cy, 75);
+      const radioObj = enemigo.esJefe ? 40 : 15;
+      const distJugador = Phaser.Math.Distance.Between(cx, cy, enemigo.x, enemigo.y);
+      let golpeado = distJugador <= radioCuerpoACuerpo + radioObj;
+
+      if (!golpeado) {
+        for (const pos of posicionesOrbs) {
+          if (Phaser.Math.Distance.Between(pos.x, pos.y, enemigo.x, enemigo.y) <= radioImpactoOrb + radioObj) {
+            golpeado = true;
+            break;
+          }
         }
+      }
+
+      if (golpeado) {
+        this.cooldownOrbitaPorObjetivo.set(enemigo, this.tiempoMs + cooldownGolpeMs);
+        this.ctx.danarObjetivo(enemigo, stats.dano, cx, cy, 55);
       }
     }
   }
 
   private actualizarRastro(deltaMs: number, stats: EstadisticasArma): void {
     const jugador = this.ctx.obtenerJugador();
-    const movido = Phaser.Math.Distance.Between(
+    const distMovida = Phaser.Math.Distance.Between(
       this.ultimaPosJugadorX,
       this.ultimaPosJugadorY,
       jugador.x,
@@ -414,11 +442,14 @@ export class SistemaArmas {
     );
 
     this.acumuladorDisparoMs += deltaMs;
-    // Si Eduardo está corriendo suelta rastro rápido; si está quieto apenas deja marca (mantiene dificultad AFK)
-    const intervaloEfectivo = movido > 1.5 ? stats.recargaMs : stats.recargaMs * 3.4;
-    if (this.acumuladorDisparoMs < intervaloEfectivo) {
-      this.ultimaPosJugadorX = jugador.x;
-      this.ultimaPosJugadorY = jugador.y;
+    // El rastro de Sprint premia moverse: si está quieto, solo permite 1 charco defensivo cada 1.25 s
+    const hayZonaEncima = this.zonas.some(
+      (z) => Phaser.Math.Distance.Between(z.x, z.y, jugador.x, jugador.y - 10) < 26
+    );
+    const puedeSoltarMoviendo = distMovida >= 24 && this.acumuladorDisparoMs >= stats.recargaMs;
+    const puedeSoltarQuieto = !hayZonaEncima && this.acumuladorDisparoMs >= 1250;
+
+    if (!puedeSoltarMoviendo && !puedeSoltarQuieto) {
       return;
     }
 
@@ -426,22 +457,22 @@ export class SistemaArmas {
     this.ultimaPosJugadorX = jugador.x;
     this.ultimaPosJugadorY = jugador.y;
 
-    const radio = (movido > 1.5 ? 30 : 20) * stats.escalaAtaque;
+    const radio = (puedeSoltarMoviendo ? 38 : 30) * stats.escalaAtaque;
     const graficos = this.ctx.escena.add.graphics().setDepth(13);
     const icono = this.ctx.escena.add
-      .image(jugador.x, jugador.y - 6, this.claveProyectil)
+      .image(jugador.x, jugador.y - 10, this.claveProyectil)
       .setDepth(14)
-      .setScale(0.75 * stats.escalaAtaque)
-      .setAlpha(0.7);
+      .setScale(0.8 * stats.escalaAtaque)
+      .setAlpha(0.75);
 
     this.zonas.push({
       x: jugador.x,
-      y: jugador.y - 6,
+      y: jugador.y - 10,
       radio,
       dano: stats.dano,
       expiraEnMs: this.tiempoMs + 2400,
       siguienteTickMs: this.tiempoMs,
-      intervaloTickMs: 440,
+      intervaloTickMs: 420,
       graficos,
       icono,
       color: 0x22c55e,
@@ -474,7 +505,7 @@ export class SistemaArmas {
         objetivo.x,
         objetivo.y
       );
-      this.lanzarProyectil(bot.sprite.x, bot.sprite.y - 16, angulo, stats, false, false);
+      this.lanzarProyectil(bot.sprite.x, bot.sprite.y - 16, angulo, stats, false, 0);
     }
   }
 
@@ -522,7 +553,9 @@ export class SistemaArmas {
             }
             p.origenX = p.sprite.x;
             p.origenY = p.sprite.y;
-          } else if (!p.perforante) {
+          } else if (p.perforacionesRestantes > 0) {
+            p.perforacionesRestantes -= 1;
+          } else {
             destruir = true;
             break;
           }

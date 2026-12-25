@@ -12,9 +12,9 @@
     "arma": {
       "nombre": "Pala de pádel",
       "tipo": "rebote",
-      "dano": 12,
-      "recarga_s": 0.9,
-      "velocidadProyectil": 320,
+      "dano": 11,
+      "recarga_s": 0.88,
+      "velocidadProyectil": 325,
       "alcance": 285
     },
     "especialNivel5": {
@@ -41,10 +41,10 @@
     "arma": {
       "nombre": "Consultas SQL Server",
       "tipo": "area",
-      "dano": 9,
-      "recarga_s": 1.4,
+      "dano": 13,
+      "recarga_s": 1.2,
       "velocidadProyectil": 0,
-      "alcance": 108
+      "alcance": 116
     },
     "especialNivel5": {
       "nombre": "Índice agrupado",
@@ -68,10 +68,10 @@
     "arma": {
       "nombre": "Montaditos",
       "tipo": "disparo",
-      "dano": 10,
-      "recarga_s": 0.6,
-      "velocidadProyectil": 340,
-      "alcance": 295
+      "dano": 14,
+      "recarga_s": 0.44,
+      "velocidadProyectil": 355,
+      "alcance": 300
     },
     "especialNivel5": {
       "nombre": "Tapa extra",
@@ -95,8 +95,8 @@
     "arma": {
       "nombre": "Sprint",
       "tipo": "rastro",
-      "dano": 8,
-      "recarga_s": 0.3,
+      "dano": 12,
+      "recarga_s": 0.28,
       "velocidadProyectil": 0,
       "alcance": 44
     },
@@ -121,10 +121,10 @@
     "arma": {
       "nombre": "Aceitunas de Dos Hermanas",
       "tipo": "orbita",
-      "dano": 8,
+      "dano": 10,
       "recarga_s": 0.5,
       "velocidadProyectil": 0,
-      "alcance": 74
+      "alcance": 50
     },
     "especialNivel5": {
       "nombre": "Denominación de origen",
@@ -149,10 +149,10 @@
     "arma": {
       "nombre": "Espumillón",
       "tipo": "orbita",
-      "dano": 9,
+      "dano": 11,
       "recarga_s": 0.5,
       "velocidadProyectil": 0,
-      "alcance": 76
+      "alcance": 52
     },
     "especialNivel5": {
       "nombre": "Ya es Navidad",
@@ -178,10 +178,10 @@
     "arma": {
       "nombre": "Robot de automatización",
       "tipo": "apoyo",
-      "dano": 11,
-      "recarga_s": 0.7,
-      "velocidadProyectil": 340,
-      "alcance": 285
+      "dano": 14,
+      "recarga_s": 0.45,
+      "velocidadProyectil": 355,
+      "alcance": 300
     },
     "especialNivel5": {
       "nombre": "Segundo agente",
@@ -207,10 +207,10 @@
     "arma": {
       "nombre": "Balón",
       "tipo": "rebote",
-      "dano": 13,
-      "recarga_s": 1.0,
-      "velocidadProyectil": 330,
-      "alcance": 285
+      "dano": 14,
+      "recarga_s": 0.78,
+      "velocidadProyectil": 340,
+      "alcance": 290
     },
     "especialNivel5": {
       "nombre": "Está to loco",
@@ -234,10 +234,10 @@
     "arma": {
       "nombre": "Diagramas de Gantt",
       "tipo": "disparo",
-      "dano": 14,
-      "recarga_s": 0.9,
-      "velocidadProyectil": 330,
-      "alcance": 300
+      "dano": 17,
+      "recarga_s": 0.66,
+      "velocidadProyectil": 340,
+      "alcance": 305
     },
     "especialNivel5": {
       "nombre": "Hito cumplido",
@@ -262,10 +262,10 @@
     "arma": {
       "nombre": "Vapper",
       "tipo": "area_aleatoria",
-      "dano": 15,
-      "recarga_s": 1.1,
+      "dano": 14,
+      "recarga_s": 1.0,
       "velocidadProyectil": 0,
-      "alcance": 155
+      "alcance": 150
     },
     "especialNivel5": {
       "nombre": "Vende humos",

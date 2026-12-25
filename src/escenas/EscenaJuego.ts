@@ -168,6 +168,17 @@ export class EscenaJuego extends Phaser.Scene {
     offsetY: number;
   }> = [];
 
+  // Modo de prueba (?debug=1): invencibilidad, salto al jefe final y subir nivel
+  private modoDebug = false;
+  private invencibleDebug = false;
+  private btnDebugInvencible?: Phaser.GameObjects.Rectangle;
+  private txtDebugInvencible?: Phaser.GameObjects.Text;
+  private btnDebugJefe?: Phaser.GameObjects.Rectangle;
+  private txtDebugJefe?: Phaser.GameObjects.Text;
+  private btnDebugNivel?: Phaser.GameObjects.Rectangle;
+  private txtDebugNivel?: Phaser.GameObjects.Text;
+  private handlerTeclasDebug?: (evento: KeyboardEvent) => void;
+
   private anchoMaxBarraVida = 108;
 
   constructor() {
@@ -218,11 +229,17 @@ export class EscenaJuego extends Phaser.Scene {
     this.scale.on('resize', this.alRedimensionar, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.alCerrarEscena, this);
 
+    // Activar barra de pruebas si la URL incluye ?debug=1
+    const params = new URLSearchParams(window.location.search);
+    this.modoDebug = params.get('debug') === '1';
+    if (this.modoDebug) {
+      this.crearBarraDebug();
+    }
+
     this.actualizarDisposicionUI(this.scale.width, this.scale.height);
     this.acumuladorAparicionMs = 450;
 
     // Parámetro opcional ?t=SEGUNDOS solo para pruebas rápidas de oleadas/jefe
-    const params = new URLSearchParams(window.location.search);
     const tiempoInicialS = Number.parseInt(params.get('t') ?? '', 10);
     if (Number.isFinite(tiempoInicialS) && tiempoInicialS > 0 && tiempoInicialS <= 209) {
       this.tiempoSobrevividoMs = tiempoInicialS * 1000;
@@ -270,6 +287,14 @@ export class EscenaJuego extends Phaser.Scene {
     this.atajosMejora = undefined;
     this.fondoFinPartida = undefined;
     this.elementosFinPartida = [];
+    this.invencibleDebug = false;
+    this.btnDebugInvencible = undefined;
+    this.txtDebugInvencible = undefined;
+    this.btnDebugJefe = undefined;
+    this.txtDebugJefe = undefined;
+    this.btnDebugNivel = undefined;
+    this.txtDebugNivel = undefined;
+    this.handlerTeclasDebug = undefined;
   }
 
   private calcularXpNecesaria(nivelActual: number): number {
@@ -794,9 +819,23 @@ export class EscenaJuego extends Phaser.Scene {
     this.hudJefeTexto.setPosition(centroX, yJefe + 7);
     this.actualizarBarraJefe();
 
-    // 6. Banner de alerta y ayuda inferior
+    // 6. Banner de alerta y ayuda inferior (más arriba si hay barra debug)
     this.bannerAlerta.setPosition(centroX, yJefe + 30);
-    this.textoAyuda.setPosition(centroX, yInferior);
+    this.textoAyuda.setPosition(centroX, this.modoDebug ? yInferior - 36 : yInferior);
+
+    // 6b. Barra de herramientas de prueba (?debug=1)
+    if (this.modoDebug && this.btnDebugInvencible && this.txtDebugInvencible && this.btnDebugJefe && this.txtDebugJefe && this.btnDebugNivel && this.txtDebugNivel) {
+      const yDbg = alto - margenes.abajo - 20;
+      const xInv = xIzq + 56;
+      const xJefeBtn = centroX + 8;
+      const xNivBtn = xDer - 36;
+      this.btnDebugInvencible.setPosition(xInv, yDbg);
+      this.txtDebugInvencible.setPosition(xInv, yDbg);
+      this.btnDebugJefe.setPosition(xJefeBtn, yDbg);
+      this.txtDebugJefe.setPosition(xJefeBtn, yDbg);
+      this.btnDebugNivel.setPosition(xNivBtn, yDbg);
+      this.txtDebugNivel.setPosition(xNivBtn, yDbg);
+    }
 
     // 7. Reajustar modales si están abiertos
     const cy = Math.round(alto / 2);
@@ -1577,6 +1616,10 @@ export class EscenaJuego extends Phaser.Scene {
       this.input.keyboard?.off('keydown', this.atajosMejora);
       this.atajosMejora = undefined;
     }
+    if (this.handlerTeclasDebug) {
+      this.input.keyboard?.off('keydown', this.handlerTeclasDebug);
+      this.handlerTeclasDebug = undefined;
+    }
 
     this.fondoMejora?.destroy();
     this.fondoMejora = undefined;
@@ -1595,6 +1638,103 @@ export class EscenaJuego extends Phaser.Scene {
     }
   }
 
+  private crearBarraDebug(): void {
+    const estiloBtn: Phaser.Types.GameObjects.Text.TextStyle = {
+      fontFamily: 'monospace',
+      fontSize: '9px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+    };
+
+    this.btnDebugInvencible = this.add
+      .rectangle(0, 0, 112, 26, 0x1e293b, 0.94)
+      .setStrokeStyle(2, 0xfacc15, 1)
+      .setScrollFactor(0)
+      .setDepth(190)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtDebugInvencible = this.add
+      .text(0, 0, 'INVENCIBLE: OFF', estiloBtn)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(191);
+
+    this.btnDebugInvencible.on('pointerdown', () => this.alternarInvencibleDebug());
+
+    this.btnDebugJefe = this.add
+      .rectangle(0, 0, 100, 26, 0x7f1d1d, 0.94)
+      .setStrokeStyle(2, 0xf87171, 1)
+      .setScrollFactor(0)
+      .setDepth(190)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtDebugJefe = this.add
+      .text(0, 0, 'IR A BALERO', estiloBtn)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(191);
+
+    this.btnDebugJefe.on('pointerdown', () => this.saltarAJefeDebug());
+
+    this.btnDebugNivel = this.add
+      .rectangle(0, 0, 72, 26, 0x0c4a6e, 0.94)
+      .setStrokeStyle(2, 0x38bdf8, 1)
+      .setScrollFactor(0)
+      .setDepth(190)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtDebugNivel = this.add
+      .text(0, 0, '+1 NIVEL', estiloBtn)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(191);
+
+    this.btnDebugNivel.on('pointerdown', () => {
+      if (!this.partidaTerminada && !this.pausadoPorMejora) {
+        this.sumarXP(this.xpSiguiente);
+      }
+    });
+
+    // Atajos de teclado en modo debug: I (invencible), B (Balero), L (+1 nivel)
+    if (this.input.keyboard) {
+      this.handlerTeclasDebug = (ev: KeyboardEvent) => {
+        if (this.partidaTerminada) return;
+        const k = ev.key.toLowerCase();
+        if (k === 'i') this.alternarInvencibleDebug();
+        else if (k === 'b') this.saltarAJefeDebug();
+        else if (k === 'l' && !this.pausadoPorMejora) this.sumarXP(this.xpSiguiente);
+      };
+      this.input.keyboard.on('keydown', this.handlerTeclasDebug);
+    }
+  }
+
+  private alternarInvencibleDebug(): void {
+    this.invencibleDebug = !this.invencibleDebug;
+    if (this.btnDebugInvencible && this.txtDebugInvencible) {
+      this.btnDebugInvencible.setFillStyle(this.invencibleDebug ? 0x15803d : 0x1e293b, 0.96);
+      this.txtDebugInvencible.setText(this.invencibleDebug ? 'INVENCIBLE: ON' : 'INVENCIBLE: OFF');
+    }
+    this.mostrarAlertaBanner(
+      this.invencibleDebug ? 'DEBUG: Modo invencible ACTIVADO' : 'DEBUG: Modo invencible DESACTIVADO',
+      this.invencibleDebug ? '#4ade80' : '#cbd5e1',
+      1600
+    );
+  }
+
+  private saltarAJefeDebug(): void {
+    if (this.partidaTerminada || this.pausadoPorMejora) return;
+    if (this.jefeAparecido) {
+      this.mostrarAlertaBanner('Balero ya está en la oficina', '#fca5a5', 1400);
+      return;
+    }
+    this.tiempoSobrevividoMs = equilibrio.jefeFinal.aparece_s * 1000;
+    for (const s of equilibrio.excelGiganteEnS) {
+      this.excelDisparados.add(s);
+    }
+    this.actualizarTextoTiempo();
+    this.invocarJefeBalero();
+  }
+
   private alTocarEnemigo(
     _objetoJugador:
       | Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -1607,7 +1747,7 @@ export class EscenaJuego extends Phaser.Scene {
       | Phaser.Physics.Arcade.StaticBody
       | Phaser.Tilemaps.Tile
   ): void {
-    if (this.partidaTerminada || this.pausadoPorMejora) return;
+    if (this.partidaTerminada || this.pausadoPorMejora || this.invencibleDebug) return;
     const enemigo = objetoEnemigo as EnemigoSprite;
     if (!enemigo.active) return;
 
@@ -1883,6 +2023,10 @@ export class EscenaJuego extends Phaser.Scene {
     if (this.atajosMejora) {
       this.input.keyboard?.off('keydown', this.atajosMejora);
       this.atajosMejora = undefined;
+    }
+    if (this.handlerTeclasDebug) {
+      this.input.keyboard?.off('keydown', this.handlerTeclasDebug);
+      this.handlerTeclasDebug = undefined;
     }
     this.sistemaArmas?.destruir();
     this.joystick?.destruir();

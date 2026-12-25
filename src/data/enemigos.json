@@ -2,9 +2,9 @@
   {
     "id": "bug",
     "nombre": "Bug",
-    "vida": 18,
-    "velocidad": 54,
-    "dano": 10,
+    "vida": 14,
+    "velocidad": 42,
+    "dano": 6,
     "xp": 1,
     "radioColision": 13,
     "color": "#ef4444"
@@ -12,9 +12,9 @@
   {
     "id": "correo",
     "nombre": "Correo",
-    "vida": 11,
-    "velocidad": 78,
-    "dano": 8,
+    "vida": 10,
+    "velocidad": 60,
+    "dano": 5,
     "xp": 1,
     "radioColision": 12,
     "color": "#38bdf8"
@@ -22,9 +22,9 @@
   {
     "id": "ticket",
     "nombre": "Ticket",
-    "vida": 40,
-    "velocidad": 42,
-    "dano": 14,
+    "vida": 32,
+    "velocidad": 36,
+    "dano": 9,
     "xp": 2,
     "radioColision": 15,
     "color": "#f59e0b"
@@ -32,9 +32,9 @@
   {
     "id": "cron_caido",
     "nombre": "Cron caído",
-    "vida": 64,
-    "velocidad": 36,
-    "dano": 16,
+    "vida": 50,
+    "velocidad": 33,
+    "dano": 12,
     "xp": 3,
     "radioColision": 16,
     "color": "#a855f7"
@@ -42,9 +42,9 @@
   {
     "id": "excel_gigante",
     "nombre": "Excel gigante",
-    "vida": 240,
-    "velocidad": 28,
-    "dano": 24,
+    "vida": 190,
+    "velocidad": 24,
+    "dano": 18,
     "xp": 10,
     "radioColision": 26,
     "color": "#16a34a"

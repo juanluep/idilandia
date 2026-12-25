@@ -7,10 +7,10 @@
     "ancho": 1920,
     "alto": 1080,
     "tamanoCuadricula": 64,
-    "escalaVelocidadMapa": 1.6
+    "escalaVelocidadMapa": 1.45
   },
   "jugador": {
-    "invulnerabilidadMs": 450,
+    "invulnerabilidadMs": 620,
     "radioColision": 14,
     "altoSpritePantalla": 96,
     "duracionAvisoControlMs": 4000
@@ -30,43 +30,43 @@
     "xpBase": 5,
     "xpIncrementoNivel": 4,
     "opcionesPorNivel": 3,
-    "radioRecogida": 52,
+    "radioRecogida": 56,
     "nivelEspecial": 5
   },
   "oleadas": [
     {
       "desde_s": 0,
-      "cada_s": 0.95,
+      "cada_s": 1.5,
       "cantidad": 1,
       "tipos": ["bug"]
     },
     {
-      "desde_s": 14,
-      "cada_s": 0.85,
-      "cantidad": 2,
-      "tipos": ["bug"]
-    },
-    {
-      "desde_s": 28,
-      "cada_s": 0.78,
-      "cantidad": 2,
+      "desde_s": 30,
+      "cada_s": 1.05,
+      "cantidad": 1,
       "tipos": ["bug", "correo"]
     },
     {
       "desde_s": 60,
-      "cada_s": 0.74,
+      "cada_s": 0.92,
       "cantidad": 2,
       "tipos": ["bug", "correo", "ticket"]
     },
     {
-      "desde_s": 105,
-      "cada_s": 0.64,
+      "desde_s": 95,
+      "cada_s": 0.82,
       "cantidad": 2,
       "tipos": ["bug", "correo", "ticket", "cron_caido"]
     },
     {
-      "desde_s": 155,
-      "cada_s": 0.56,
+      "desde_s": 140,
+      "cada_s": 0.74,
+      "cantidad": 2,
+      "tipos": ["correo", "ticket", "cron_caido"]
+    },
+    {
+      "desde_s": 180,
+      "cada_s": 0.65,
       "cantidad": 3,
       "tipos": ["correo", "ticket", "cron_caido"]
     }
@@ -80,9 +80,9 @@
     "titulo": "La Gran Actualización",
     "sprite": "balero.png",
     "aparece_s": 210,
-    "vida": 2400,
-    "velocidad": 44,
-    "dano": 22,
+    "vida": 1450,
+    "velocidad": 42,
+    "dano": 18,
     "altoSpritePantalla": 136,
     "frasesEntrada": [
       "Balero arregla",
@@ -160,8 +160,8 @@
   },
   "feedback": {
     "duracionGolpeEnemigoMs": 105,
-    "empujeGolpe": 85,
+    "empujeGolpe": 95,
     "duracionSacudidaCamaraMs": 140,
-    "intensidadSacudida": 0.009
+    "intensidadSacudida": 0.008
   }
 }
