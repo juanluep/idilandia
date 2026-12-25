@@ -28,6 +28,65 @@ export interface DatosJefeFinal {
   ataques: AtaqueJefe[];
 }
 
+export interface DatosSecundarios {
+  dani_urgente: {
+    sprite: string;
+    aparece_s: number;
+    vida: number;
+    lanza_tickets_cada_s: number;
+  };
+  alex_cruzado: {
+    sprite: string;
+    aparece_s: number;
+    vida: number;
+    reduce_dano_pct: number;
+    radio: number;
+  };
+  don_javier: {
+    sprite: string;
+    probabilidad_por_partida: number;
+    aparece_s: number;
+    vida: number;
+    dano: number;
+    velocidad: number;
+  };
+  quino: {
+    sprite: string;
+    aparece_s: number[];
+    cura: number;
+  };
+}
+
+export interface DatosGantt {
+  duracion_tarea_s: number;
+  relojes_por_tarea: number;
+  reloj_cada_s: number;
+  premio: string;
+  castigo: string;
+}
+
+export interface DatosInterrupcionesJefes {
+  primera_s: number;
+  cada_s: number;
+  tarea_urgente: string;
+  limite_s: number;
+  castigo_dano: number;
+}
+
+export interface DatosActualizaciones {
+  en_s: number[];
+  duracion_s: number;
+}
+
+export interface DatosElefante {
+  sprite: string;
+  escala_inicial: number;
+  escala_final: number;
+  opacidad: number;
+}
+
+export type TipoActualizacionInNube = 'contabilidad' | 'rrhh' | 'campos';
+
 export interface DatosEquilibrio {
   pantalla: {
     anchoLogico: number;
@@ -68,6 +127,11 @@ export interface DatosEquilibrio {
   margenFueraDeVista: number;
   excelGiganteEnS: number[];
   jefeFinal: DatosJefeFinal;
+  secundarios: DatosSecundarios;
+  gantt: DatosGantt;
+  interrupcionesJefes: DatosInterrupcionesJefes;
+  actualizaciones: DatosActualizaciones;
+  elefante: DatosElefante;
   feedback: {
     duracionGolpeEnemigoMs: number;
     empujeGolpe: number;

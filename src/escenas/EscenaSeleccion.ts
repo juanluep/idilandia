@@ -86,12 +86,18 @@ export class EscenaSeleccion extends Phaser.Scene {
       }
     }
 
-    // Precargar robot de Juanlu y jefe final Balero
-    if (!this.textures.exists('sprite_juanlu_robot')) {
-      this.load.image('sprite_juanlu_robot', 'sprites/juanlu_robot.png');
-    }
-    if (!this.textures.exists('sprite_balero')) {
-      this.load.image('sprite_balero', 'sprites/balero.png');
+    // Precargar robot de Juanlu, jefe Balero y sprites de Fase 3 disponibles
+    const extras: Array<[string, string]> = [
+      ['sprite_juanlu_robot', 'sprites/juanlu_robot.png'],
+      ['sprite_balero', 'sprites/balero.png'],
+      ['sprite_dani_urgente', 'sprites/dani_urgente.png'],
+      ['sprite_don_javier', 'sprites/don_javier.png'],
+      ['sprite_elefante', 'sprites/elefante.png'],
+    ];
+    for (const [clave, ruta] of extras) {
+      if (!this.textures.exists(clave)) {
+        this.load.image(clave, ruta);
+      }
     }
   }
 

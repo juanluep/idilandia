@@ -21,6 +21,7 @@ export function crearTexturasPixelArt(
   crearTexturasEnemigos(escena);
   crearTexturasProyectilesPersonajes(escena);
   crearTexturasGemasXP(escena);
+  crearTexturasFase3(escena);
   crearTexturaIconoCorazon(escena);
   crearTexturaIconoReloj(escena);
   crearTexturaIconoBugMini(escena);
@@ -710,4 +711,111 @@ function crearTexturaParticula(escena: Phaser.Scene): void {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 4, 4);
   canvasTex.refresh();
+}
+
+/** Texturas pixelart de Fase 3: reloj de horas imputadas, Quino, Álex Cruzado y llamada */
+function crearTexturasFase3(escena: Phaser.Scene): void {
+  // Reloj dorado de "horas imputadas" para avanzar el Gantt (14x14 @ x2 = 28x28)
+  crearDesdeMatriz(
+    escena,
+    'reloj_imputacion',
+    [
+      '....kkkkkk....',
+      '..kkYYYYYYkk..',
+      '.kYYHHHHHHYYk.',
+      '.kYHwwwwwwHYk.',
+      'kYHwkkwwwwHYk.',
+      'kYHwwkwwwwHYk.',
+      'kYHwwkkkkwHYk.',
+      'kYHwwwwwwwHYk.',
+      '.kYHwwwwwwHYk.',
+      '.kYYooooooYYk.',
+      '..kkYYYYYYkk..',
+      '....kkkkkk....',
+      '....ssssss....',
+    ],
+    {
+      k: '#451a03',
+      Y: '#f59e0b',
+      H: '#fef08a',
+      o: '#b45309',
+      w: '#fffbeb',
+      s: 'rgba(15, 23, 42, 0.34)',
+    },
+    2
+  );
+
+  // Respaldo pixelart para Quino (aliado curador con taza verde/cruz) si no hay PNG propio
+  if (!escena.textures.exists('secundario_quino_respaldo')) {
+    const canvasTex = escena.textures.createCanvas('secundario_quino_respaldo', 56, 92);
+    if (canvasTex) {
+      const ctx = canvasTex.getContext();
+      ctx.imageSmoothingEnabled = false;
+      // Cabeza simpática
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(10, 6, 36, 38);
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(13, 8, 30, 10);
+      ctx.fillStyle = '#fed7aa';
+      ctx.fillRect(13, 16, 30, 26);
+      // Ojos y sonrisa
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(19, 24, 4, 4);
+      ctx.fillRect(33, 24, 4, 4);
+      ctx.fillRect(22, 34, 12, 3);
+      // Camisa verde curación + cruz blanca
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(11, 44, 34, 30);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(14, 47, 28, 24);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(25, 51, 6, 16);
+      ctx.fillRect(20, 56, 16, 6);
+      // Piernas
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(15, 74, 10, 14);
+      ctx.fillRect(31, 74, 10, 14);
+      canvasTex.refresh();
+    }
+  }
+
+  // Respaldo pixelart para Álex Cruzado (enemigo con escudo azul) si no hay PNG propio
+  if (!escena.textures.exists('secundario_alex_respaldo')) {
+    const canvasTex = escena.textures.createCanvas('secundario_alex_respaldo', 64, 92);
+    if (canvasTex) {
+      const ctx = canvasTex.getContext();
+      ctx.imageSmoothingEnabled = false;
+      // Cabeza
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(12, 6, 36, 38);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(15, 8, 30, 10);
+      ctx.fillStyle = '#fdba74';
+      ctx.fillRect(15, 16, 30, 26);
+      // Gafas/ojos serios
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(18, 23, 10, 6);
+      ctx.fillRect(32, 23, 10, 6);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(20, 25, 6, 2);
+      ctx.fillRect(34, 25, 6, 2);
+      // Chaqueta oscura
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(12, 44, 36, 30);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(15, 47, 30, 24);
+      // Escudo azul brillante en el brazo derecho
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(42, 42, 20, 28);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(45, 45, 14, 22);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(48, 48, 8, 6);
+      // Piernas
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(16, 74, 10, 14);
+      ctx.fillRect(32, 74, 10, 14);
+      canvasTex.refresh();
+    }
+  }
 }
