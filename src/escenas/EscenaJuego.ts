@@ -16,6 +16,8 @@ import type {
 import { JoystickVirtual } from '../controles/JoystickVirtual';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
 import { crearTexturasPixelArt } from '../utils/texturasProvisionales';
+import { colocarDecoracionOficina } from '../utils/decoracionOficina';
+import { formatearTiempo, registrarResultadoPartida } from '../utils/progreso';
 import { sonido } from '../utils/sonido';
 import { SistemaArmas, type ObjetivoCombate } from '../sistemas/SistemaArmas';
 import { SistemaSabor } from '../sistemas/SistemaSabor';
@@ -361,6 +363,9 @@ export class EscenaJuego extends Phaser.Scene {
     } else {
       this.add.tileSprite(0, 0, ancho, alto, 'suelo_cuadricula').setOrigin(0, 0).setDepth(0);
     }
+
+    // Detalles de ambiente del departamento sobre el plano (Fase 4)
+    colocarDecoracionOficina(this);
 
     this.grupoColisiones = this.physics.add.staticGroup();
     for (const rect of oficina.colisiones) {
@@ -2344,25 +2349,44 @@ export class EscenaJuego extends Phaser.Scene {
       this.jugador.setTint(0xef4444).setAlpha(0.85);
     }
 
+    const segundosPartida = Math.floor(this.tiempoSobrevividoMs / 1000);
+    const { progreso, esNuevoRecordTiempo } = registrarResultadoPartida(
+      this.personajeActual.id,
+      segundosPartida,
+      this.enemigosEliminados,
+      victoria
+    );
+
+    const totalMejoras = Object.values(this.nivelesMejoras).reduce((a, b) => a + b, 0);
+    const frasesDerrota = [
+      '«En mi local funcionaba...»',
+      '«¿Quién ha desplegado un viernes?»',
+      '«Faltó imputar las horas del Gantt»',
+      '«Esto no es culpa mía»',
+    ];
+    const fraseFinal = victoria
+      ? '«Balero derrotado... pero el elefante sigue creciendo...»'
+      : Phaser.Utils.Array.GetRandom(frasesDerrota);
+
     const ancho = this.scale.width;
     const alto = this.scale.height;
     const cx = Math.round(ancho / 2);
     const cy = Math.round(alto / 2);
 
     this.fondoFinPartida = this.add
-      .rectangle(cx, cy, ancho, alto, 0x020617, 0.78)
+      .rectangle(cx, cy, ancho, alto, 0x020617, 0.82)
       .setScrollFactor(0)
       .setDepth(200);
 
     const colorBorde = victoria ? 0x22c55e : 0xef4444;
     const tarjeta = this.add
-      .rectangle(cx, cy, 294, 286, 0x0f172a, 0.96)
+      .rectangle(cx, cy, 312, 412, 0x0f172a, 0.97)
       .setStrokeStyle(3, colorBorde, 0.98)
       .setScrollFactor(0)
       .setDepth(201);
 
     const titulo = this.add
-      .text(cx, cy - 104, victoria ? '¡VICTORIA!' : 'FIN DE PARTIDA', {
+      .text(cx, cy - 174, victoria ? '¡VICTORIA!' : 'FIN DE PARTIDA', {
         fontFamily: 'monospace',
         fontSize: '21px',
         fontStyle: 'bold',
@@ -2373,16 +2397,42 @@ export class EscenaJuego extends Phaser.Scene {
       .setDepth(202);
 
     const subtitulo = this.add
+      .text(cx, cy - 148, fraseFinal, {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        fontStyle: 'bold',
+        color: victoria ? '#fde047' : '#94a3b8',
+        align: 'center',
+        wordWrap: { width: 282 },
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(202);
+
+    // Retrato del personaje jugado en la pantalla final
+    const claveSprite = `sprite_${this.personajeActual.id}`;
+    const texturaRetrato = this.textures.exists(claveSprite)
+      ? claveSprite
+      : `jugador_${this.personajeActual.id}`;
+    const retrato = this.add
+      .image(cx, cy - 82, texturaRetrato)
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(202);
+    retrato.setScale(92 / retrato.height);
+
+    const badgeRecord = this.add
       .text(
         cx,
-        cy - 76,
-        victoria
-          ? '¡Producción a salvo! Balero derrotado'
-          : 'Las incidencias han tumbado producción',
+        cy - 22,
+        esNuevoRecordTiempo
+          ? `★ ¡NUEVO RÉCORD! (${formatearTiempo(progreso.mejorTiempoS)})`
+          : `Mejor marca: ${formatearTiempo(progreso.mejorTiempoS)} · Victorias: ${progreso.victorias}`,
         {
           fontFamily: 'monospace',
           fontSize: '10px',
-          color: '#94a3b8',
+          fontStyle: 'bold',
+          color: esNuevoRecordTiempo ? '#fde047' : '#7dd3fc',
         }
       )
       .setOrigin(0.5)
@@ -2392,11 +2442,11 @@ export class EscenaJuego extends Phaser.Scene {
     const resumen = this.add
       .text(
         cx,
-        cy - 26,
-        `Personaje: ${this.personajeActual.nombre} (Nv. ${this.nivel})\nTiempo: ${this.textoTiempo.text}\nIncidencias resueltas: ${this.enemigosEliminados}`,
+        cy + 20,
+        `${this.personajeActual.nombre} · Nivel ${this.nivel} · Mejoras: ${totalMejoras}\nTiempo: ${this.textoTiempo.text} · Incidencias: ${this.enemigosEliminados}`,
         {
           fontFamily: 'monospace',
-          fontSize: '12px',
+          fontSize: '11px',
           color: '#f8fafc',
           align: 'center',
           lineSpacing: 6,
@@ -2407,14 +2457,14 @@ export class EscenaJuego extends Phaser.Scene {
       .setDepth(202);
 
     const botonReintentar = this.add
-      .rectangle(cx, cy + 48, 214, 42, 0x16a34a, 1)
+      .rectangle(cx, cy + 84, 224, 40, 0x16a34a, 1)
       .setStrokeStyle(2, 0x86efac, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoReintentar = this.add
-      .text(cx, cy + 48, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
+      .text(cx, cy + 84, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
         fontFamily: 'monospace',
         fontSize: '14px',
         fontStyle: 'bold',
@@ -2432,16 +2482,16 @@ export class EscenaJuego extends Phaser.Scene {
     });
 
     const botonPersonajes = this.add
-      .rectangle(cx, cy + 102, 214, 38, 0x1e293b, 1)
+      .rectangle(cx, cy + 132, 224, 34, 0x1e293b, 1)
       .setStrokeStyle(2, 0x64748b, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoPersonajes = this.add
-      .text(cx, cy + 102, 'CAMBIAR PERSONAJE', {
+      .text(cx, cy + 132, 'CAMBIAR PERSONAJE', {
         fontFamily: 'monospace',
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#e2e8f0',
       })
@@ -2456,15 +2506,43 @@ export class EscenaJuego extends Phaser.Scene {
       this.irASeleccion();
     });
 
+    const botonInicio = this.add
+      .rectangle(cx, cy + 174, 224, 30, 0x0f172a, 1)
+      .setStrokeStyle(1, 0x475569, 1)
+      .setScrollFactor(0)
+      .setDepth(204)
+      .setInteractive({ useHandCursor: true });
+
+    const textoInicio = this.add
+      .text(cx, cy + 174, 'VOLVER AL INICIO', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#94a3b8',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(205);
+
+    botonInicio.on('pointerover', () => botonInicio.setFillStyle(0x1e293b, 1));
+    botonInicio.on('pointerout', () => botonInicio.setFillStyle(0x0f172a, 1));
+    botonInicio.on('pointerdown', () => {
+      if (this.partidaTerminada) this.scene.start('EscenaInicio');
+    });
+
     this.elementosFinPartida = [
       { objeto: tarjeta, offsetY: 0 },
-      { objeto: titulo, offsetY: -104 },
-      { objeto: subtitulo, offsetY: -76 },
-      { objeto: resumen, offsetY: -26 },
-      { objeto: botonReintentar, offsetY: 48 },
-      { objeto: textoReintentar, offsetY: 48 },
-      { objeto: botonPersonajes, offsetY: 102 },
-      { objeto: textoPersonajes, offsetY: 102 },
+      { objeto: titulo, offsetY: -174 },
+      { objeto: subtitulo, offsetY: -148 },
+      { objeto: retrato, offsetY: -82 },
+      { objeto: badgeRecord, offsetY: -22 },
+      { objeto: resumen, offsetY: 20 },
+      { objeto: botonReintentar, offsetY: 84 },
+      { objeto: textoReintentar, offsetY: 84 },
+      { objeto: botonPersonajes, offsetY: 132 },
+      { objeto: textoPersonajes, offsetY: 132 },
+      { objeto: botonInicio, offsetY: 174 },
+      { objeto: textoInicio, offsetY: 174 },
     ];
 
     if (this.input.keyboard) {

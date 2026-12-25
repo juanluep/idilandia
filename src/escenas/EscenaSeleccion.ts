@@ -3,6 +3,8 @@ import datosPersonajesRaw from '../data/personajes.json';
 import datosOficinaRaw from '../data/oficina.json';
 import type { DatosOficina, DatosPersonaje } from '../tipos';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
+import { cargarProgreso, guardarUltimoPersonaje } from '../utils/progreso';
+import { sonido } from '../utils/sonido';
 
 const personajes = datosPersonajesRaw as DatosPersonaje[];
 const oficina = datosOficinaRaw as DatosOficina;
@@ -35,6 +37,10 @@ export class EscenaSeleccion extends Phaser.Scene {
   private marcoCabecera!: Phaser.GameObjects.Graphics;
   private textoTitulo!: Phaser.GameObjects.Text;
   private textoSubtitulo!: Phaser.GameObjects.Text;
+  private btnVolverInicio!: Phaser.GameObjects.Rectangle;
+  private txtVolverInicio!: Phaser.GameObjects.Text;
+  private btnSilencio!: Phaser.GameObjects.Rectangle;
+  private txtSilencio!: Phaser.GameObjects.Text;
 
   // Tarjeta principal del retrato grande
   private marcoTarjeta!: Phaser.GameObjects.Graphics;
@@ -151,6 +157,43 @@ export class EscenaSeleccion extends Phaser.Scene {
       })
       .setOrigin(0.5, 0.5)
       .setDepth(11);
+
+    this.btnVolverInicio = this.add
+      .rectangle(0, 0, 30, 30, 0x1e293b, 0.95)
+      .setStrokeStyle(1, 0x64748b, 1)
+      .setDepth(14)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtVolverInicio = this.add
+      .text(0, 0, '◀', {
+        fontFamily: 'monospace',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#e2e8f0',
+      })
+      .setOrigin(0.5)
+      .setDepth(15);
+
+    this.btnVolverInicio.on('pointerdown', () => this.scene.start('EscenaInicio'));
+
+    this.btnSilencio = this.add
+      .rectangle(0, 0, 30, 30, 0x1e293b, 0.95)
+      .setStrokeStyle(1, 0x64748b, 1)
+      .setDepth(14)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtSilencio = this.add
+      .text(0, 0, sonido.estaSilenciado() ? '🔇' : '🔊', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+      })
+      .setOrigin(0.5)
+      .setDepth(15);
+
+    this.btnSilencio.on('pointerdown', () => {
+      const mudo = sonido.alternarSilencio();
+      this.txtSilencio.setText(mudo ? '🔇' : '🔊');
+    });
   }
 
   private crearTarjetaHeroe(): void {
@@ -271,8 +314,10 @@ export class EscenaSeleccion extends Phaser.Scene {
           .setDepth(14);
       }
 
+      const progreso = cargarProgreso();
+      const tieneVictoria = (progreso.victoriasPorPersonaje[p.id] ?? 0) > 0;
       const etiqueta = this.add
-        .text(0, 0, p.nombre, {
+        .text(0, 0, tieneVictoria ? `★${p.nombre}` : p.nombre, {
           fontFamily: 'monospace',
           fontSize: '9px',
           fontStyle: 'bold',
@@ -509,6 +554,10 @@ export class EscenaSeleccion extends Phaser.Scene {
     );
     this.textoTitulo.setPosition(centroX, yTop + 17);
     this.textoSubtitulo.setPosition(centroX, yTop + 36);
+    this.btnVolverInicio.setPosition(34, yTop + 24);
+    this.txtVolverInicio.setPosition(34, yTop + 24);
+    this.btnSilencio.setPosition(ancho - 34, yTop + 24);
+    this.txtSilencio.setPosition(ancho - 34, yTop + 24);
 
     // 2. Botón inferior JUGAR (44 px)
     const hBoton = 44;
@@ -626,6 +675,7 @@ export class EscenaSeleccion extends Phaser.Scene {
 
   private iniciarPartida(): void {
     const personaje = personajes[this.indiceSeleccionado];
+    guardarUltimoPersonaje(personaje.id);
     this.scene.start('EscenaJuego', { personajeId: personaje.id });
   }
 

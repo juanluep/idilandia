@@ -2,6 +2,7 @@ import './style.css';
 import Phaser from 'phaser';
 import datosEquilibrioRaw from './data/equilibrio.json';
 import type { DatosEquilibrio } from './tipos';
+import { EscenaInicio } from './escenas/EscenaInicio';
 import { EscenaSeleccion } from './escenas/EscenaSeleccion';
 import { EscenaJuego } from './escenas/EscenaJuego';
 import { calcularDimensionesLogicas } from './utils/pantalla';
@@ -34,7 +35,7 @@ const configuracion: Phaser.Types.Core.GameConfig = {
   input: {
     activePointers: 3,
   },
-  scene: [EscenaSeleccion, EscenaJuego],
+  scene: [EscenaInicio, EscenaSeleccion, EscenaJuego],
 };
 
 const juego = new Phaser.Game(configuracion);
