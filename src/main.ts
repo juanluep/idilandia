@@ -2,6 +2,7 @@ import './style.css';
 import Phaser from 'phaser';
 import datosEquilibrioRaw from './data/equilibrio.json';
 import type { DatosEquilibrio } from './tipos';
+import { EscenaSeleccion } from './escenas/EscenaSeleccion';
 import { EscenaJuego } from './escenas/EscenaJuego';
 import { calcularDimensionesLogicas } from './utils/pantalla';
 
@@ -21,7 +22,8 @@ const configuracion: Phaser.Types.Core.GameConfig = {
   roundPixels: true,
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    // El centrado horizontal y vertical lo gestiona Flexbox (#juego) para evitar doble desplazamiento en web
+    autoCenter: Phaser.Scale.NO_CENTER,
   },
   physics: {
     default: 'arcade',
@@ -32,7 +34,7 @@ const configuracion: Phaser.Types.Core.GameConfig = {
   input: {
     activePointers: 3,
   },
-  scene: [EscenaJuego],
+  scene: [EscenaSeleccion, EscenaJuego],
 };
 
 const juego = new Phaser.Game(configuracion);

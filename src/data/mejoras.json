@@ -1,0 +1,58 @@
+[
+  {
+    "id": "cafe",
+    "nombre": "Café doble",
+    "efecto": "Recarga -12%",
+    "max": 5,
+    "color": "#f59e0b"
+  },
+  {
+    "id": "refactor",
+    "nombre": "Refactorizar",
+    "efecto": "Daño +20%",
+    "max": 5,
+    "color": "#ef4444"
+  },
+  {
+    "id": "zapatillas",
+    "nombre": "Chaleco aerodinámico",
+    "efecto": "Velocidad +10%",
+    "max": 3,
+    "color": "#22c55e"
+  },
+  {
+    "id": "backup",
+    "nombre": "Copia de seguridad",
+    "efecto": "Vida máxima +20 y cura 30",
+    "max": 4,
+    "color": "#38bdf8"
+  },
+  {
+    "id": "iman",
+    "nombre": "Imputar en bloque",
+    "efecto": "Radio de recogida +30%",
+    "max": 3,
+    "color": "#a855f7"
+  },
+  {
+    "id": "pantalla",
+    "nombre": "Segundo monitor",
+    "efecto": "Tamaño de los ataques +15%",
+    "max": 3,
+    "color": "#60a5fa"
+  },
+  {
+    "id": "revert",
+    "nombre": "git revert",
+    "efecto": "Revive una vez con media vida",
+    "max": 1,
+    "color": "#ec4899"
+  },
+  {
+    "id": "cerveza",
+    "nombre": "Cervecita",
+    "efecto": "Cura 1 de vida cada 3 s",
+    "max": 3,
+    "color": "#eab308"
+  }
+]

@@ -2,205 +2,486 @@ import Phaser from 'phaser';
 import datosEquilibrioRaw from '../data/equilibrio.json';
 import datosPersonajesRaw from '../data/personajes.json';
 import datosEnemigosRaw from '../data/enemigos.json';
+import datosMejorasRaw from '../data/mejoras.json';
+import datosOficinaRaw from '../data/oficina.json';
 import type {
   DatosEnemigo,
   DatosEquilibrio,
+  DatosMejora,
+  DatosOficina,
+  DatosOleada,
   DatosPersonaje,
   MargenesSeguros,
 } from '../tipos';
 import { JoystickVirtual } from '../controles/JoystickVirtual';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
-import { crearTexturasProvisionales } from '../utils/texturasProvisionales';
+import { crearTexturasPixelArt } from '../utils/texturasProvisionales';
+import { SistemaArmas, type ObjetivoCombate } from '../sistemas/SistemaArmas';
 
 const equilibrio = datosEquilibrioRaw as DatosEquilibrio;
 const personajes = datosPersonajesRaw as DatosPersonaje[];
-const enemigos = datosEnemigosRaw as DatosEnemigo[];
+const enemigosLista = datosEnemigosRaw as DatosEnemigo[];
+const mejorasLista = datosMejorasRaw as DatosMejora[];
+const oficina = datosOficinaRaw as DatosOficina;
 
-interface EnemigoSprite extends Phaser.Physics.Arcade.Sprite {
-  vidaActual: number;
-  vidaMaxima: number;
+const mapaEnemigos = new Map<string, DatosEnemigo>(enemigosLista.map((e) => [e.id, e]));
+
+interface EnemigoSprite extends ObjetivoCombate {
+  tipoId: string;
   danoContacto: number;
   velocidadBase: number;
+  xpValor: number;
   empujeHasta: number;
+  confundidoHasta: number;
+  anguloConfusion: number;
   faseAnimacion: number;
 }
 
-interface ProyectilSprite extends Phaser.Physics.Arcade.Sprite {
-  dano: number;
-  origenX: number;
-  origenY: number;
-  alcanceMaximo: number;
+interface GemaXP {
+  sprite: Phaser.GameObjects.Image;
+  valor: number;
+  atrayendo: boolean;
+}
+
+interface JefeEstado {
+  sprite: EnemigoSprite;
+  sombra: Phaser.GameObjects.Image;
+  escalaBase: number;
+  proximaEmbestidaMs: number;
+  embestidaPreparandoHasta: number;
+  embestidaActivaHasta: number;
+  embestidaVx: number;
+  embestidaVy: number;
+  proximaConfusionMs: number;
+  hitosInvocacionDisparados: Set<number>;
+  bocadilloContenedor: Phaser.GameObjects.Container;
+  bocadilloFondo: Phaser.GameObjects.Graphics;
+  bocadilloTexto: Phaser.GameObjects.Text;
+  bocadilloHasta: number;
 }
 
 /**
- * Escena principal del núcleo jugable (Fase 1):
- * - Mundo provisional de 1920x1080 con cuadrícula y cámara siguiendo al jugador.
- * - Movimiento con joystick virtual flotante (móvil) y teclado (PC).
- * - Un arma automática de disparo, un enemigo (Bug), vida y fin de partida.
+ * Escena principal de juego (Fase 2 — Sistemas completos):
+ * - Mapa real oficina.jpeg (1920x1080) con colisiones a muebles y paredes.
+ * - Sprites reales a ~96 px de alto (+20%), bocadillos de frases y 5 comportamientos de arma.
+ * - Progresión por XP, subida de nivel con 3 mejoras a elegir y especial de nivel 5.
+ * - Oleadas crecientes con los 5 enemigos comunes, Excel gigante y jefe final Balero (3:30).
  */
 export class EscenaJuego extends Phaser.Scene {
   private personajeActual!: DatosPersonaje;
-  private enemigoBase!: DatosEnemigo;
+  private personajeIdInicial = 'ruben';
 
   private jugador!: Phaser.Physics.Arcade.Sprite;
+  private sombraJugador!: Phaser.GameObjects.Image;
+  private escalaBaseJugador = 1;
   private joystick!: JoystickVirtual;
-  private grupoEnemigos!: Phaser.Physics.Arcade.Group;
-  private grupoProyectiles!: Phaser.Physics.Arcade.Group;
-  private emisorParticulas!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private sistemaArmas!: SistemaArmas;
 
-  // Estado de la partida
+  private grupoColisiones!: Phaser.Physics.Arcade.StaticGroup;
+  private grupoEnemigos!: Phaser.Physics.Arcade.Group;
+  private emisorParticulas!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private gemasXP: GemaXP[] = [];
+
+  // Estado de la partida y progresión
   private vidaActual = 100;
   private vidaMaxima = 100;
+  private nivel = 1;
+  private xpActual = 0;
+  private xpSiguiente = 5;
+  private especialNivel5Activo = false;
+  private nivelesMejoras: Record<string, number> = {};
+  private revertUsado = false;
+  private acumuladorCuracionCervezaMs = 0;
+
   private invulnerableHasta = 0;
+  private controlesInvertidosHasta = 0;
+  private velocidadDobleHasta = 0;
+  private enemigosRalentizadosHasta = 0;
+
   private tiempoSobrevividoMs = 0;
   private enemigosEliminados = 0;
-  private acumuladorDisparoMs = 0;
   private acumuladorAparicionMs = 0;
   private faseCaminarJugador = 0;
   private partidaTerminada = false;
+  private pausadoPorMejora = false;
+  private excelDisparados = new Set<number>();
 
-  // Elementos del HUD (fijos en pantalla, anclados a bordes + zonas seguras)
-  private panelSuperiorIzq!: Phaser.GameObjects.Rectangle;
-  private etiquetaVida!: Phaser.GameObjects.Text;
-  private barraVidaFondo!: Phaser.GameObjects.Rectangle;
+  // Jefe final Balero
+  private jefe?: JefeEstado;
+  private jefeAparecido = false;
+
+  // Bocadillos de frases del jugador
+  private bocadilloContenedor!: Phaser.GameObjects.Container;
+  private bocadilloFondo!: Phaser.GameObjects.Graphics;
+  private bocadilloTexto!: Phaser.GameObjects.Text;
+  private bocadilloVisibleHasta = 0;
+  private proximoBocadilloEnMs = 1100;
+  private ultimoIndiceFrase = -1;
+  private anchoBocadilloActual = 120;
+
+  // Aviso de estado temporal sobre el jugador (p. ej. controles invertidos / sprint)
+  private textoEstadoJugador!: Phaser.GameObjects.Text;
+
+  // Elementos del HUD pixelart (nivel superior con scrollFactor(0))
+  private hudMarcos!: Phaser.GameObjects.Graphics;
+  private iconoCorazon!: Phaser.GameObjects.Image;
+  private etiquetaNombre!: Phaser.GameObjects.Text;
   private barraVidaRelleno!: Phaser.GameObjects.Rectangle;
+  private barraVidaBrillo!: Phaser.GameObjects.Rectangle;
   private textoVida!: Phaser.GameObjects.Text;
 
-  private panelTiempo!: Phaser.GameObjects.Rectangle;
+  private iconoReloj!: Phaser.GameObjects.Image;
   private textoTiempo!: Phaser.GameObjects.Text;
 
-  private panelBajas!: Phaser.GameObjects.Rectangle;
+  private iconoBugMini!: Phaser.GameObjects.Image;
   private textoBajas!: Phaser.GameObjects.Text;
+
+  // Barra de XP y nivel en HUD
+  private barraXpRelleno!: Phaser.GameObjects.Rectangle;
+  private textoNivel!: Phaser.GameObjects.Text;
+  private anchoMaxBarraXp = 290;
+
+  // Barra de vida del jefe final Balero
+  private hudJefeMarco!: Phaser.GameObjects.Graphics;
+  private hudJefeRelleno!: Phaser.GameObjects.Rectangle;
+  private hudJefeTexto!: Phaser.GameObjects.Text;
+  private anchoMaxBarraJefe = 300;
+
+  // Banner central de alertas (Excel gigante, Balero, Especial Nv.5, git revert)
+  private bannerAlerta!: Phaser.GameObjects.Text;
 
   private textoAyuda!: Phaser.GameObjects.Text;
   private ayudaOculta = false;
 
-  // Elementos de la pantalla de fin de partida
-  private capaFinPartida?: Phaser.GameObjects.Container;
+  // Modal de subida de nivel (elementos directos con scrollFactor(0))
+  private fondoMejora?: Phaser.GameObjects.Rectangle;
+  private elementosMejora: Array<{
+    objeto: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+    offsetY: number;
+  }> = [];
+  private atajosMejora?: (evento: KeyboardEvent) => void;
+
+  // Pantalla de fin de partida / victoria (elementos directos con scrollFactor(0))
   private fondoFinPartida?: Phaser.GameObjects.Rectangle;
+  private elementosFinPartida: Array<{
+    objeto: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+    offsetY: number;
+  }> = [];
+
+  private anchoMaxBarraVida = 108;
 
   constructor() {
     super('EscenaJuego');
   }
 
+  public init(datos?: { personajeId?: string }): void {
+    if (datos?.personajeId) {
+      this.personajeIdInicial = datos.personajeId;
+    }
+  }
+
+  public preload(): void {
+    if (!this.textures.exists('mapa_oficina')) {
+      this.load.image('mapa_oficina', oficina.imagenFondo);
+    }
+
+    const personaje = personajes.find((p) => p.id === this.personajeIdInicial) ?? personajes[0];
+    const claveSprite = `sprite_${personaje.id}`;
+    if (!this.textures.exists(claveSprite)) {
+      this.load.image(claveSprite, `sprites/${personaje.sprite}`);
+    }
+    if (!this.textures.exists('sprite_juanlu_robot')) {
+      this.load.image('sprite_juanlu_robot', 'sprites/juanlu_robot.png');
+    }
+    if (!this.textures.exists('sprite_balero')) {
+      this.load.image('sprite_balero', `sprites/${equilibrio.jefeFinal.sprite}`);
+    }
+  }
+
   public create(): void {
-    this.personajeActual = personajes[0];
-    this.enemigoBase = enemigos[0];
+    this.personajeActual =
+      personajes.find((p) => p.id === this.personajeIdInicial) ?? personajes[0];
 
     this.reiniciarEstado();
 
-    crearTexturasProvisionales(
-      this,
-      this.personajeActual,
-      this.enemigoBase,
-      equilibrio.mundo.tamanoCuadricula
-    );
+    crearTexturasPixelArt(this, this.personajeActual, equilibrio.mundo.tamanoCuadricula);
 
-    this.crearMundo();
+    this.crearOficinaYColisiones();
     this.crearJugador();
+    this.crearBocadillo();
     this.crearGruposYColisiones();
+    this.crearSistemaArmas();
     this.crearHUD();
 
     this.joystick = new JoystickVirtual(this, equilibrio.joystick);
 
-    // Ajustar disposición cuando cambie el tamaño o la orientación del móvil
     this.scale.on('resize', this.alRedimensionar, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.alCerrarEscena, this);
 
-    // Primera disposición del HUD y aparición inicial tras un breve respiro
     this.actualizarDisposicionUI(this.scale.width, this.scale.height);
-    this.acumuladorAparicionMs = equilibrio.oleadaInicial.intervaloAparicionMs * 0.65;
+    this.acumuladorAparicionMs = 450;
+
+    // Parámetro opcional ?t=SEGUNDOS solo para pruebas rápidas de oleadas/jefe
+    const params = new URLSearchParams(window.location.search);
+    const tiempoInicialS = Number.parseInt(params.get('t') ?? '', 10);
+    if (Number.isFinite(tiempoInicialS) && tiempoInicialS > 0 && tiempoInicialS <= 209) {
+      this.tiempoSobrevividoMs = tiempoInicialS * 1000;
+      for (const s of equilibrio.excelGiganteEnS) {
+        if (s < tiempoInicialS) this.excelDisparados.add(s);
+      }
+    }
   }
 
   private reiniciarEstado(): void {
-    this.vidaMaxima = equilibrio.jugador.vidaMaximaBase;
+    this.vidaMaxima = this.personajeActual.vida;
     this.vidaActual = this.vidaMaxima;
+    this.nivel = 1;
+    this.xpActual = 0;
+    this.xpSiguiente = this.calcularXpNecesaria(1);
+    this.especialNivel5Activo = false;
+    this.nivelesMejoras = {};
+    this.revertUsado = false;
+    this.acumuladorCuracionCervezaMs = 0;
+
     this.invulnerableHasta = 0;
+    this.controlesInvertidosHasta = 0;
+    this.velocidadDobleHasta = 0;
+    this.enemigosRalentizadosHasta = 0;
+
     this.tiempoSobrevividoMs = 0;
     this.enemigosEliminados = 0;
-    this.acumuladorDisparoMs = 0;
     this.acumuladorAparicionMs = 0;
     this.faseCaminarJugador = 0;
     this.partidaTerminada = false;
+    this.pausadoPorMejora = false;
     this.ayudaOculta = false;
-    this.capaFinPartida = undefined;
+    this.excelDisparados = new Set<number>();
+    this.gemasXP = [];
+
+    this.jefe = undefined;
+    this.jefeAparecido = false;
+
+    this.bocadilloVisibleHasta = 0;
+    this.proximoBocadilloEnMs = equilibrio.bocadillos.retrasoInicialMs;
+    this.ultimoIndiceFrase = -1;
+
+    this.fondoMejora = undefined;
+    this.elementosMejora = [];
+    this.atajosMejora = undefined;
     this.fondoFinPartida = undefined;
+    this.elementosFinPartida = [];
   }
 
-  private crearMundo(): void {
-    const { ancho, alto } = equilibrio.mundo;
+  private calcularXpNecesaria(nivelActual: number): number {
+    return (
+      equilibrio.progresion.xpBase +
+      equilibrio.progresion.xpIncrementoNivel * (nivelActual - 1)
+    );
+  }
 
+  private crearOficinaYColisiones(): void {
+    const { ancho, alto } = oficina;
     this.physics.world.setBounds(0, 0, ancho, alto);
 
-    // Suelo con cuadrícula pixelart repetida
-    this.add
-      .tileSprite(0, 0, ancho, alto, 'suelo_cuadricula')
-      .setOrigin(0, 0)
-      .setDepth(0);
+    if (this.textures.exists('mapa_oficina')) {
+      this.add
+        .image(0, 0, 'mapa_oficina')
+        .setOrigin(0, 0)
+        .setDisplaySize(ancho, alto)
+        .setDepth(0);
+    } else {
+      this.add.tileSprite(0, 0, ancho, alto, 'suelo_cuadricula').setOrigin(0, 0).setDepth(0);
+    }
 
-    // Borde perimetral visible para marcar los límites de la oficina provisional
-    const graficosBorde = this.add.graphics().setDepth(2);
-    graficosBorde.lineStyle(6, 0x38bdf8, 0.55);
-    graficosBorde.strokeRect(3, 3, ancho - 6, alto - 6);
-    graficosBorde.lineStyle(2, 0x94a3b8, 0.35);
-    graficosBorde.strokeRect(12, 12, ancho - 24, alto - 24);
-
-    // Referencia sutil del centro del mapa para orientarse en la cuadrícula
-    graficosBorde.lineStyle(2, 0x38bdf8, 0.18);
-    graficosBorde.strokeCircle(ancho / 2, alto / 2, 42);
+    this.grupoColisiones = this.physics.add.staticGroup();
+    for (const rect of oficina.colisiones) {
+      const zona = this.add.zone(
+        rect.x + rect.ancho / 2,
+        rect.y + rect.alto / 2,
+        rect.ancho,
+        rect.alto
+      );
+      this.physics.add.existing(zona, true);
+      this.grupoColisiones.add(zona);
+    }
   }
 
   private crearJugador(): void {
-    const { ancho, alto } = equilibrio.mundo;
-    const inicioX = Math.round(ancho / 2);
-    const inicioY = Math.round(alto / 2);
+    const { x: inicioX, y: inicioY } = this.personajeActual.posicionInicio;
+    const claveReal = `sprite_${this.personajeActual.id}`;
+    const textura = this.textures.exists(claveReal)
+      ? claveReal
+      : `jugador_${this.personajeActual.id}`;
+
+    this.sombraJugador = this.add
+      .image(inicioX, inicioY - 2, 'sombra_pies')
+      .setOrigin(0.5, 0.5)
+      .setScale(1.2)
+      .setDepth(19);
 
     this.jugador = this.physics.add
-      .sprite(inicioX, inicioY, `jugador_${this.personajeActual.id}`)
-      .setOrigin(0.5, 0.82)
-      .setDepth(20)
+      .sprite(inicioX, inicioY, textura)
+      .setOrigin(0.5, 0.96)
+      .setDepth(25)
       .setCollideWorldBounds(true);
 
-    const radio = equilibrio.jugador.radioColision;
-    const cuerpo = this.jugador.body as Phaser.Physics.Arcade.Body;
-    cuerpo.setCircle(radio, this.jugador.width / 2 - radio, this.jugador.height * 0.65 - radio);
+    // Personajes un 20% más grandes (~96 px de alto en pantalla)
+    this.escalaBaseJugador = equilibrio.jugador.altoSpritePantalla / this.jugador.height;
+    this.jugador.setScale(this.escalaBaseJugador);
 
-    // Cámara siguiendo al jugador con suavizado ligero y píxeles redondeados
+    const radioMundo = equilibrio.jugador.radioColision;
+    const radioTextura = Math.max(8, Math.round(radioMundo / this.escalaBaseJugador));
+    const cuerpo = this.jugador.body as Phaser.Physics.Arcade.Body;
+    cuerpo.setCircle(
+      radioTextura,
+      Math.round(this.jugador.width / 2 - radioTextura),
+      Math.round(this.jugador.height - radioTextura * 1.85)
+    );
+
+    this.textoEstadoJugador = this.add
+      .text(inicioX, inicioY - 108, '', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        stroke: '#0f172a',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(78)
+      .setVisible(false);
+
     const camara = this.cameras.main;
-    camara.setBounds(0, 0, ancho, alto);
-    camara.startFollow(this.jugador, true, 0.14, 0.14);
-    camara.centerOn(inicioX, inicioY);
+    camara.setBounds(0, 0, oficina.ancho, oficina.alto);
+    camara.startFollow(this.jugador, true, 0.15, 0.15);
+    camara.centerOn(inicioX, inicioY - 28);
     camara.setRoundPixels(true);
+  }
+
+  private crearBocadillo(): void {
+    this.bocadilloFondo = this.add.graphics();
+    this.bocadilloTexto = this.add
+      .text(0, 0, '', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#0f172a',
+        align: 'center',
+        wordWrap: { width: 174 },
+      })
+      .setOrigin(0.5, 0.5);
+
+    this.bocadilloContenedor = this.add
+      .container(this.jugador.x, this.jugador.y - 106, [this.bocadilloFondo, this.bocadilloTexto])
+      .setDepth(75)
+      .setVisible(false);
+  }
+
+  private dibujarBocadillo(
+    fondo: Phaser.GameObjects.Graphics,
+    textoObj: Phaser.GameObjects.Text,
+    frase: string,
+    colorFondo = 0xfffbeb
+  ): number {
+    textoObj.setText(frase);
+    const bounds = textoObj.getBounds();
+    const w = Math.max(76, Math.ceil(bounds.width) + 20);
+    const h = Math.max(24, Math.ceil(bounds.height) + 12);
+    const x = -Math.round(w / 2);
+    const y = -h - 7;
+
+    fondo.clear();
+    fondo.fillStyle(0x020617, 0.45);
+    fondo.fillRect(x + 2, y + 2, w, h);
+    fondo.fillStyle(0x0f172a, 1);
+    fondo.fillRect(x, y, w, h);
+    fondo.fillStyle(colorFondo, 1);
+    fondo.fillRect(x + 2, y + 2, w - 4, h - 4);
+    // Pico inferior
+    fondo.fillStyle(0x0f172a, 1);
+    fondo.fillRect(-6, -7, 12, 3);
+    fondo.fillRect(-4, -4, 8, 3);
+    fondo.fillRect(-2, -1, 4, 2);
+    fondo.fillStyle(colorFondo, 1);
+    fondo.fillRect(-4, -9, 8, 4);
+    fondo.fillRect(-2, -5, 4, 3);
+
+    textoObj.setPosition(0, y + Math.round(h / 2));
+    return w;
+  }
+
+  private mostrarBocadillo(frase: string): void {
+    if (!frase || this.partidaTerminada) return;
+    this.anchoBocadilloActual = this.dibujarBocadillo(this.bocadilloFondo, this.bocadilloTexto, frase);
+    const extraLectura = Math.min(2200, frase.length * 38);
+    this.bocadilloVisibleHasta =
+      this.tiempoSobrevividoMs + equilibrio.bocadillos.duracionBaseMs + extraLectura;
+
+    this.actualizarPosicionBocadillo();
+    this.bocadilloContenedor.setVisible(true).setAlpha(1).setScale(0.75);
+    this.tweens.killTweensOf(this.bocadilloContenedor);
+    this.tweens.add({
+      targets: this.bocadilloContenedor,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 160,
+      ease: 'Back.Out',
+    });
+  }
+
+  private actualizarPosicionBocadillo(): void {
+    const vista = this.cameras.main.worldView;
+    const mitadW = this.anchoBocadilloActual / 2 + 8;
+    const xObjetivo = Phaser.Math.Clamp(this.jugador.x, vista.left + mitadW, vista.right - mitadW);
+    const yObjetivo = Math.max(
+      vista.top + 98,
+      this.jugador.y - equilibrio.jugador.altoSpritePantalla - 6
+    );
+    this.bocadilloContenedor.setPosition(Math.round(xObjetivo), Math.round(yObjetivo));
+  }
+
+  private actualizarBocadillos(): void {
+    if (this.bocadilloContenedor.visible) {
+      this.actualizarPosicionBocadillo();
+      if (this.tiempoSobrevividoMs >= this.bocadilloVisibleHasta) {
+        this.bocadilloContenedor.setVisible(false);
+      }
+      return;
+    }
+
+    if (this.tiempoSobrevividoMs < this.proximoBocadilloEnMs) return;
+    const frases = this.personajeActual.frases;
+    if (!frases || frases.length === 0) return;
+
+    let idx = Phaser.Math.Between(0, frases.length - 1);
+    if (frases.length > 1 && idx === this.ultimoIndiceFrase) {
+      idx = (idx + 1) % frases.length;
+    }
+    this.ultimoIndiceFrase = idx;
+
+    this.mostrarBocadillo(frases[idx]);
+    this.proximoBocadilloEnMs =
+      this.bocadilloVisibleHasta +
+      Phaser.Math.Between(equilibrio.bocadillos.intervaloMinMs, equilibrio.bocadillos.intervaloMaxMs);
   }
 
   private crearGruposYColisiones(): void {
     this.grupoEnemigos = this.physics.add.group({
-      maxSize: equilibrio.oleadaInicial.maxEnemigosActivos,
+      maxSize: equilibrio.maxEnemigosEnPantalla + 15,
     });
 
-    this.grupoProyectiles = this.physics.add.group({
-      maxSize: 64,
-    });
-
-    // Emisor reutilizable de partículas pixeladas para golpes y eliminaciones
     this.emisorParticulas = this.add
       .particles(0, 0, 'particula_pixel', {
-        speed: { min: 40, max: 130 },
+        speed: { min: 45, max: 145 },
         angle: { min: 0, max: 360 },
-        scale: { start: 1.2, end: 0 },
+        scale: { start: 1.3, end: 0 },
         alpha: { start: 1, end: 0 },
         lifespan: 240,
         emitting: false,
       })
-      .setDepth(35);
+      .setDepth(42);
 
-    this.physics.add.overlap(
-      this.grupoProyectiles,
-      this.grupoEnemigos,
-      this.alImpactarProyectil,
-      undefined,
-      this
-    );
+    this.physics.add.collider(this.jugador, this.grupoColisiones);
 
     this.physics.add.overlap(
       this.jugador,
@@ -211,138 +492,325 @@ export class EscenaJuego extends Phaser.Scene {
     );
   }
 
+  private crearSistemaArmas(): void {
+    this.sistemaArmas = new SistemaArmas({
+      escena: this,
+      personaje: this.personajeActual,
+      anchoMundo: oficina.ancho,
+      altoMundo: oficina.alto,
+      obtenerJugador: () => this.jugador,
+      obtenerEnemigosActivos: () => this.obtenerObjetivosActivos(),
+      obtenerEstadisticas: () => ({
+        dano: this.personajeActual.arma.dano * (1 + 0.2 * (this.nivelesMejoras['refactor'] ?? 0)),
+        recargaMs: Math.max(
+          140,
+          this.personajeActual.arma.recarga_s *
+            1000 *
+            Math.pow(0.88, this.nivelesMejoras['cafe'] ?? 0)
+        ),
+        escalaAtaque: 1 + 0.15 * (this.nivelesMejoras['pantalla'] ?? 0),
+        especialActivo: this.especialNivel5Activo,
+      }),
+      danarObjetivo: (obj, dano, ox, oy, empuje) => this.danarObjetivo(obj, dano, ox, oy, empuje),
+      confundirCercanos: (radio, duracionMs) => this.confundirEnemigosCercanos(radio, duracionMs),
+      ralentizarTodos: (duracionMs) => {
+        this.enemigosRalentizadosHasta = Math.max(
+          this.enemigosRalentizadosHasta,
+          this.tiempoSobrevividoMs + duracionMs
+        );
+        this.mostrarAlertaBanner('★ ¡YA ES NAVIDAD! Enemigos ralentizados', '#fde047');
+      },
+      activarVelocidadDoble: (duracionMs) => {
+        this.velocidadDobleHasta = Math.max(
+          this.velocidadDobleHasta,
+          this.tiempoSobrevividoMs + duracionMs
+        );
+        this.mostrarAlertaBanner('★ LA ÚLTIMA: ¡Velocidad x2!', '#4ade80');
+      },
+    });
+  }
+
+  private obtenerObjetivosActivos(): ObjetivoCombate[] {
+    const lista: ObjetivoCombate[] = [];
+    for (const hijo of this.grupoEnemigos.getChildren()) {
+      const e = hijo as EnemigoSprite;
+      if (e.active) lista.push(e);
+    }
+    if (this.jefe && this.jefe.sprite.active) {
+      lista.push(this.jefe.sprite);
+    }
+    return lista;
+  }
+
   private crearHUD(): void {
-    const estiloBase: Phaser.Types.GameObjects.Text.TextStyle = {
-      fontFamily: 'monospace',
-      fontSize: '11px',
-      color: '#f8fafc',
-      fontStyle: 'bold',
-    };
+    this.hudMarcos = this.add.graphics().setScrollFactor(0).setDepth(100);
 
-    // Bloque superior izquierdo: barra de vida
-    this.panelSuperiorIzq = this.add
-      .rectangle(0, 0, 126, 36, 0x0f172a, 0.78)
-      .setOrigin(0, 0)
-      .setStrokeStyle(1, 0x334155, 0.9)
+    // Vida (arriba izquierda)
+    this.iconoCorazon = this.add
+      .image(0, 0, 'icono_corazon')
+      .setOrigin(0, 0.5)
+      .setScale(1.4)
       .setScrollFactor(0)
-      .setDepth(100);
+      .setDepth(103);
 
-    this.etiquetaVida = this.add
-      .text(0, 0, `${this.personajeActual.nombre.toUpperCase()} · VIDA`, {
-        ...estiloBase,
-        fontSize: '9px',
-        color: '#94a3b8',
+    this.etiquetaNombre = this.add
+      .text(0, 0, this.personajeActual.nombre.toUpperCase(), {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fde047',
       })
       .setOrigin(0, 0)
       .setScrollFactor(0)
-      .setDepth(101);
-
-    this.barraVidaFondo = this.add
-      .rectangle(0, 0, 110, 12, 0x1e293b, 1)
-      .setOrigin(0, 0)
-      .setStrokeStyle(1, 0x475569, 1)
-      .setScrollFactor(0)
-      .setDepth(101);
+      .setDepth(103);
 
     this.barraVidaRelleno = this.add
-      .rectangle(0, 0, 108, 10, 0x22c55e, 1)
+      .rectangle(0, 0, this.anchoMaxBarraVida, 10, 0x22c55e, 1)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(102);
 
-    this.textoVida = this.add
-      .text(0, 0, `${this.vidaActual}/${this.vidaMaxima}`, {
-        ...estiloBase,
-        fontSize: '9px',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5, 0.5)
+    this.barraVidaBrillo = this.add
+      .rectangle(0, 0, this.anchoMaxBarraVida, 3, 0x86efac, 0.7)
+      .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(103);
 
-    // Bloque superior centro: cronómetro
-    this.panelTiempo = this.add
-      .rectangle(0, 0, 68, 28, 0x0f172a, 0.78)
-      .setOrigin(0.5, 0)
-      .setStrokeStyle(1, 0x334155, 0.9)
+    this.textoVida = this.add
+      .text(0, 0, `${this.vidaActual}/${this.vidaMaxima}`, {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#0f172a',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
-      .setDepth(100);
+      .setDepth(104);
+
+    // Cronómetro (arriba centro)
+    this.iconoReloj = this.add
+      .image(0, 0, 'icono_reloj')
+      .setOrigin(0, 0.5)
+      .setScale(1.3)
+      .setScrollFactor(0)
+      .setDepth(103);
 
     this.textoTiempo = this.add
       .text(0, 0, '00:00', {
-        ...estiloBase,
+        fontFamily: 'monospace',
         fontSize: '13px',
+        fontStyle: 'bold',
         color: '#f8fafc',
       })
-      .setOrigin(0.5, 0.5)
+      .setOrigin(0, 0.5)
       .setScrollFactor(0)
-      .setDepth(101);
+      .setDepth(103);
 
-    // Bloque superior derecho: contador de bugs eliminados
-    this.panelBajas = this.add
-      .rectangle(0, 0, 92, 28, 0x0f172a, 0.78)
-      .setOrigin(1, 0)
-      .setStrokeStyle(1, 0x334155, 0.9)
+    // Bajas (arriba derecha)
+    this.iconoBugMini = this.add
+      .image(0, 0, 'enemigo_bug')
+      .setOrigin(0, 0.5)
+      .setScale(0.56)
       .setScrollFactor(0)
-      .setDepth(100);
+      .setDepth(103);
 
     this.textoBajas = this.add
-      .text(0, 0, 'BUGS: 0', {
-        ...estiloBase,
-        fontSize: '11px',
+      .text(0, 0, '0', {
+        fontFamily: 'monospace',
+        fontSize: '13px',
+        fontStyle: 'bold',
         color: '#fca5a5',
+      })
+      .setOrigin(1, 0.5)
+      .setScrollFactor(0)
+      .setDepth(103);
+
+    // Barra de XP y Nivel
+    this.barraXpRelleno = this.add
+      .rectangle(0, 0, 0, 6, 0x38bdf8, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(102);
+
+    this.textoNivel = this.add
+      .text(0, 0, 'NV. 1', {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        fontStyle: 'bold',
+        color: '#e0f2fe',
+      })
+      .setOrigin(0, 0.5)
+      .setScrollFactor(0)
+      .setDepth(103);
+
+    // Barra de vida de Balero (oculta hasta 3:30)
+    this.hudJefeMarco = this.add.graphics().setScrollFactor(0).setDepth(105).setVisible(false);
+    this.hudJefeRelleno = this.add
+      .rectangle(0, 0, this.anchoMaxBarraJefe, 10, 0xef4444, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(106)
+      .setVisible(false);
+    this.hudJefeTexto = this.add
+      .text(0, 0, 'BALERO · LA GRAN ACTUALIZACIÓN', {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#0f172a',
+        strokeThickness: 2,
       })
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
-      .setDepth(101);
+      .setDepth(107)
+      .setVisible(false);
 
-    // Aviso sutil inferior para que el control se entienda sin instrucciones
+    // Banner de alertas temporales
+    this.bannerAlerta = this.add
+      .text(0, 0, '', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        backgroundColor: '#0f172ae6',
+        padding: { left: 10, right: 10, top: 5, bottom: 5 },
+      })
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(120)
+      .setVisible(false);
+
+    // Aviso de control (desaparece al moverse o a los 4 s)
     this.textoAyuda = this.add
       .text(0, 0, 'Arrastra para moverte · Disparo automático', {
         fontFamily: 'monospace',
         fontSize: '10px',
-        color: '#cbd5e1',
-        backgroundColor: '#0f172acc',
-        padding: { left: 8, right: 8, top: 5, bottom: 5 },
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        backgroundColor: '#0f172ae0',
+        padding: { left: 10, right: 10, top: 6, bottom: 6 },
       })
       .setOrigin(0.5, 1)
       .setScrollFactor(0)
-      .setDepth(100);
+      .setDepth(101);
+  }
+
+  private dibujarMarcoHudPixel(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    borde: number
+  ): void {
+    g.fillStyle(0x020617, 0.65);
+    g.fillRect(x + 2, y + 2, w, h);
+    g.fillStyle(0x020617, 1);
+    g.fillRect(x, y, w, h);
+    g.fillStyle(borde, 1);
+    g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle(0x0f172a, 0.92);
+    g.fillRect(x + 3, y + 3, w - 6, h - 6);
+    g.fillStyle(0xffffff, 0.14);
+    g.fillRect(x + 3, y + 3, w - 6, 2);
   }
 
   private actualizarDisposicionUI(ancho: number, alto: number): void {
     const margenes: MargenesSeguros = obtenerMargenesSeguros(ancho, this.game.canvas);
-    const padX = 10;
-    const padY = 10;
+    const padX = 8;
+    const padY = 8;
 
     const ySuperior = margenes.arriba + padY;
-    const xIzquierda = margenes.izquierda + padX;
-    const xDerecha = ancho - margenes.derecha - padX;
-    const yInferior = alto - margenes.abajo - 16;
-
-    // Vida (arriba izquierda)
-    this.panelSuperiorIzq.setPosition(xIzquierda, ySuperior);
-    this.etiquetaVida.setPosition(xIzquierda + 8, ySuperior + 5);
-    this.barraVidaFondo.setPosition(xIzquierda + 8, ySuperior + 18);
-    this.barraVidaRelleno.setPosition(xIzquierda + 9, ySuperior + 19);
-    this.textoVida.setPosition(xIzquierda + 63, ySuperior + 24);
-
-    // Cronómetro (arriba centro)
+    const xIzq = margenes.izquierda + padX;
+    const xDer = ancho - margenes.derecha - padX;
+    const yInferior = alto - margenes.abajo - 14;
     const centroX = Math.round(ancho / 2);
-    this.panelTiempo.setPosition(centroX + 12, ySuperior);
-    this.textoTiempo.setPosition(centroX + 12, ySuperior + 14);
 
-    // Bajas (arriba derecha)
-    this.panelBajas.setPosition(xDerecha, ySuperior);
-    this.textoBajas.setPosition(xDerecha - 46, ySuperior + 14);
+    const g = this.hudMarcos;
+    g.clear();
 
-    // Ayuda inferior
+    // 1. Panel Vida (izquierda)
+    const wVida = 146;
+    const hVida = 38;
+    this.dibujarMarcoHudPixel(g, xIzq, ySuperior, wVida, hVida, 0x475569);
+
+    const xBarra = xIzq + 28;
+    const yBarra = ySuperior + 20;
+    this.anchoMaxBarraVida = 108;
+    g.fillStyle(0x020617, 1);
+    g.fillRect(xBarra - 2, yBarra - 2, this.anchoMaxBarraVida + 4, 14);
+    g.fillStyle(0x1e293b, 1);
+    g.fillRect(xBarra, yBarra, this.anchoMaxBarraVida, 10);
+
+    this.iconoCorazon.setPosition(xIzq + 7, ySuperior + 22);
+    this.etiquetaNombre.setPosition(xBarra, ySuperior + 6);
+    this.barraVidaRelleno.setPosition(xBarra, yBarra);
+    this.barraVidaBrillo.setPosition(xBarra, yBarra);
+    this.textoVida.setPosition(xBarra + this.anchoMaxBarraVida / 2, yBarra + 5);
+    this.actualizarBarraVida();
+
+    // 2. Panel Cronómetro (centro)
+    const wTiempo = 84;
+    const hTiempo = 32;
+    const wBajas = 72;
+    const xBajas = xDer - wBajas;
+    const xTiempo = Math.round((xIzq + wVida + xBajas) / 2 - wTiempo / 2);
+
+    this.dibujarMarcoHudPixel(g, xTiempo, ySuperior, wTiempo, hTiempo, 0x38bdf8);
+    this.iconoReloj.setPosition(xTiempo + 9, ySuperior + hTiempo / 2);
+    this.textoTiempo.setPosition(xTiempo + 28, ySuperior + hTiempo / 2);
+
+    // 3. Panel Bajas (derecha)
+    this.dibujarMarcoHudPixel(g, xBajas, ySuperior, wBajas, hTiempo, 0xef4444);
+    this.iconoBugMini.setPosition(xBajas + 7, ySuperior + hTiempo / 2 + 1);
+    this.textoBajas.setPosition(xBajas + wBajas - 10, ySuperior + hTiempo / 2);
+
+    // 4. Barra de XP justo debajo de la fila superior
+    const yXp = ySuperior + hVida + 5;
+    const wXpTotal = xDer - xIzq;
+    this.dibujarMarcoHudPixel(g, xIzq, yXp, wXpTotal, 14, 0x0284c7);
+    this.textoNivel.setPosition(xIzq + 6, yXp + 7);
+    const xRellenoXp = xIzq + 44;
+    this.anchoMaxBarraXp = Math.max(80, wXpTotal - 50);
+    g.fillStyle(0x020617, 1);
+    g.fillRect(xRellenoXp - 1, yXp + 3, this.anchoMaxBarraXp + 2, 8);
+    g.fillStyle(0x1e293b, 1);
+    g.fillRect(xRellenoXp, yXp + 4, this.anchoMaxBarraXp, 6);
+    this.barraXpRelleno.setPosition(xRellenoXp, yXp + 4);
+    this.actualizarBarraXP();
+
+    // 5. Barra de jefe Balero debajo de la barra de XP
+    const yJefe = yXp + 18;
+    const wJefe = Math.min(324, wXpTotal);
+    const xJefe = Math.round(centroX - wJefe / 2);
+    this.anchoMaxBarraJefe = wJefe - 12;
+    this.hudJefeMarco.clear();
+    this.dibujarMarcoHudPixel(this.hudJefeMarco, xJefe, yJefe, wJefe, 24, 0xef4444);
+    this.hudJefeMarco.fillStyle(0x1e293b, 1);
+    this.hudJefeMarco.fillRect(xJefe + 6, yJefe + 10, this.anchoMaxBarraJefe, 10);
+    this.hudJefeRelleno.setPosition(xJefe + 6, yJefe + 10);
+    this.hudJefeTexto.setPosition(centroX, yJefe + 7);
+    this.actualizarBarraJefe();
+
+    // 6. Banner de alerta y ayuda inferior
+    this.bannerAlerta.setPosition(centroX, yJefe + 30);
     this.textoAyuda.setPosition(centroX, yInferior);
 
-    // Reajustar overlay de fin de partida si está abierto
-    if (this.fondoFinPartida && this.capaFinPartida) {
-      this.fondoFinPartida.setPosition(ancho / 2, alto / 2).setSize(ancho, alto);
-      this.capaFinPartida.setPosition(ancho / 2, alto / 2);
+    // 7. Reajustar modales si están abiertos
+    const cy = Math.round(alto / 2);
+    if (this.fondoMejora) {
+      this.fondoMejora.setPosition(centroX, cy).setSize(ancho, alto);
+      for (const item of this.elementosMejora) {
+        item.objeto.setPosition(centroX, cy + item.offsetY);
+      }
+    }
+    if (this.fondoFinPartida) {
+      this.fondoFinPartida.setPosition(centroX, cy).setSize(ancho, alto);
+      for (const item of this.elementosFinPartida) {
+        item.objeto.setPosition(centroX, cy + item.offsetY);
+      }
     }
   }
 
@@ -354,40 +822,85 @@ export class EscenaJuego extends Phaser.Scene {
   }
 
   public update(tiempo: number, delta: number): void {
-    if (this.partidaTerminada) {
+    if (this.partidaTerminada || this.pausadoPorMejora) {
       return;
     }
 
-    // Limitar saltos de delta si el navegador vuelve de segundo plano
     const deltaSeguro = Math.min(delta, 50);
 
     this.tiempoSobrevividoMs += deltaSeguro;
     this.actualizarTextoTiempo();
 
+    this.actualizarCuracionPasiva(deltaSeguro);
     this.actualizarJugador(tiempo, deltaSeguro);
-    this.actualizarAparicionEnemigos(deltaSeguro);
+    this.actualizarBocadillos();
+    this.actualizarOleadasYJefe(deltaSeguro);
     this.actualizarEnemigos(tiempo, deltaSeguro);
-    this.actualizarArmaAutomatica(deltaSeguro);
-    this.actualizarProyectiles();
+    this.actualizarJefe(deltaSeguro);
+    this.sistemaArmas.actualizar(deltaSeguro);
+    this.actualizarGemasXP(deltaSeguro);
 
-    // Ocultar la pista de control en cuanto el jugador se mueva
-    if (!this.ayudaOculta && this.joystick.obtenerHaMovido()) {
+    // El aviso "Arrastra para moverte" desaparece al moverse o a los 4 s
+    if (
+      !this.ayudaOculta &&
+      (this.joystick.obtenerHaMovido() ||
+        this.tiempoSobrevividoMs >= equilibrio.jugador.duracionAvisoControlMs)
+    ) {
       this.ayudaOculta = true;
       this.tweens.add({
         targets: this.textoAyuda,
         alpha: 0,
-        duration: 500,
+        duration: 450,
         onComplete: () => this.textoAyuda.setVisible(false),
       });
     }
   }
 
-  private actualizarJugador(tiempo: number, delta: number): void {
-    const dir = this.joystick.obtenerDireccion();
-    const velocidad = equilibrio.jugador.velocidadBase;
-    const cuerpo = this.jugador.body as Phaser.Physics.Arcade.Body;
+  private actualizarCuracionPasiva(deltaMs: number): void {
+    const nivelCerveza = this.nivelesMejoras['cerveza'] ?? 0;
+    if (nivelCerveza <= 0 || this.vidaActual >= this.vidaMaxima) return;
 
+    this.acumuladorCuracionCervezaMs += deltaMs;
+    if (this.acumuladorCuracionCervezaMs >= 3000) {
+      this.acumuladorCuracionCervezaMs -= 3000;
+      this.vidaActual = Math.min(this.vidaMaxima, this.vidaActual + nivelCerveza);
+      this.actualizarBarraVida();
+    }
+  }
+
+  private actualizarJugador(tiempo: number, delta: number): void {
+    const dirBase = this.joystick.obtenerDireccion();
+    const invertido = this.tiempoSobrevividoMs < this.controlesInvertidosHasta;
+    const dir = invertido ? { x: -dirBase.x, y: -dirBase.y } : dirBase;
+
+    const bonusVelocidad = 1 + 0.1 * (this.nivelesMejoras['zapatillas'] ?? 0);
+    const multSprint = this.tiempoSobrevividoMs < this.velocidadDobleHasta ? 2 : 1;
+    const velocidad =
+      this.personajeActual.velocidad *
+      equilibrio.mundo.escalaVelocidadMapa *
+      bonusVelocidad *
+      multSprint;
+
+    const cuerpo = this.jugador.body as Phaser.Physics.Arcade.Body;
     cuerpo.setVelocity(dir.x * velocidad, dir.y * velocidad);
+    this.sombraJugador.setPosition(this.jugador.x, this.jugador.y - 2);
+
+    // Indicador visual claro si los controles están invertidos o hay sprint x2
+    if (invertido) {
+      this.textoEstadoJugador
+        .setText('¡CONTROLES INVERTIDOS!')
+        .setColor('#e879f9')
+        .setPosition(this.jugador.x, this.jugador.y - equilibrio.jugador.altoSpritePantalla - 4)
+        .setVisible(true);
+    } else if (multSprint > 1) {
+      this.textoEstadoJugador
+        .setText('¡SPRINT x2!')
+        .setColor('#4ade80')
+        .setPosition(this.jugador.x, this.jugador.y - equilibrio.jugador.altoSpritePantalla - 4)
+        .setVisible(true);
+    } else {
+      this.textoEstadoJugador.setVisible(false);
+    }
 
     const magnitud = Math.hypot(dir.x, dir.y);
     if (magnitud > 0.05) {
@@ -395,57 +908,79 @@ export class EscenaJuego extends Phaser.Scene {
         this.jugador.setFlipX(dir.x < 0);
       }
 
-      // Balanceo y rebote procedural por código (sin animación por fotogramas)
-      this.faseCaminarJugador += (delta / 1000) * 14 * Math.max(0.5, magnitud);
+      this.faseCaminarJugador += (delta / 1000) * 14 * Math.max(0.5, magnitud) * (multSprint > 1 ? 1.4 : 1);
       const balanceo = Math.sin(this.faseCaminarJugador);
       const rebote = Math.abs(Math.cos(this.faseCaminarJugador));
-      this.jugador.setRotation(balanceo * 0.09);
-      this.jugador.setScale(1 + rebote * 0.04, 1 - rebote * 0.05);
+      this.jugador.setRotation(balanceo * 0.08);
+      this.jugador.setScale(
+        this.escalaBaseJugador * (1 + rebote * 0.035),
+        this.escalaBaseJugador * (1 - rebote * 0.045)
+      );
     } else {
       this.jugador.setRotation(Phaser.Math.Linear(this.jugador.rotation, 0, 0.2));
       this.jugador.setScale(
-        Phaser.Math.Linear(this.jugador.scaleX, 1, 0.2),
-        Phaser.Math.Linear(this.jugador.scaleY, 1, 0.2)
+        Phaser.Math.Linear(this.jugador.scaleX, this.escalaBaseJugador, 0.2),
+        Phaser.Math.Linear(this.jugador.scaleY, this.escalaBaseJugador, 0.2)
       );
     }
 
-    // Parpadeo visual durante la invulnerabilidad tras recibir daño
     if (tiempo < this.invulnerableHasta) {
-      this.jugador.setAlpha(Math.floor(tiempo / 70) % 2 === 0 ? 0.45 : 1);
+      this.jugador.setAlpha(Math.floor(tiempo / 65) % 2 === 0 ? 0.42 : 1);
     } else {
       this.jugador.setAlpha(1);
     }
   }
 
-  private actualizarAparicionEnemigos(delta: number): void {
-    const cfg = equilibrio.oleadaInicial;
-    const minutos = this.tiempoSobrevividoMs / 60000;
-    const intervaloActual = Math.max(
-      cfg.intervaloMinimoMs,
-      cfg.intervaloAparicionMs - minutos * cfg.reduccionPorMinutoMs
-    );
-
-    this.acumuladorAparicionMs += delta;
-    if (this.acumuladorAparicionMs < intervaloActual) return;
-
-    this.acumuladorAparicionMs -= intervaloActual;
-
-    if (this.grupoEnemigos.countActive(true) >= cfg.maxEnemigosActivos) {
-      return;
+  private obtenerOleadaActual(): DatosOleada {
+    const segundos = this.tiempoSobrevividoMs / 1000;
+    let activa = equilibrio.oleadas[0];
+    for (const oleada of equilibrio.oleadas) {
+      if (segundos >= oleada.desde_s) {
+        activa = oleada;
+      }
     }
-
-    this.generarEnemigoFueraDeVista();
+    return activa;
   }
 
-  /**
-   * Coloca cada enemigo siempre fuera del rectángulo visible de la cámara,
-   * eligiendo solo bordes que queden dentro de los límites del mundo (1920x1080).
-   */
-  private generarEnemigoFueraDeVista(): void {
+  private actualizarOleadasYJefe(deltaMs: number): void {
+    const segundos = this.tiempoSobrevividoMs / 1000;
+
+    // Excel gigante programados (minuto 2:00 y 3:00)
+    for (const sExcel of equilibrio.excelGiganteEnS) {
+      if (segundos >= sExcel && !this.excelDisparados.has(sExcel)) {
+        this.excelDisparados.add(sExcel);
+        this.generarEnemigoFueraDeVista('excel_gigante');
+        this.mostrarAlertaBanner('¡ALERTA! Excel gigante sin guardar', '#4ade80');
+      }
+    }
+
+    // Jefe final Balero al minuto 3:30 (210 s)
+    if (!this.jefeAparecido && segundos >= equilibrio.jefeFinal.aparece_s) {
+      this.invocarJefeBalero();
+    }
+
+    // Oleadas de enemigos comunes
+    const oleada = this.obtenerOleadaActual();
+    const intervaloMs = (this.jefeAparecido ? oleada.cada_s * 1.45 : oleada.cada_s) * 1000;
+    this.acumuladorAparicionMs += deltaMs;
+    if (this.acumuladorAparicionMs < intervaloMs) return;
+    this.acumuladorAparicionMs -= intervaloMs;
+
+    const activos = this.grupoEnemigos.countActive(true);
+    if (activos >= equilibrio.maxEnemigosEnPantalla) return;
+
+    const cantidad = Math.min(oleada.cantidad, equilibrio.maxEnemigosEnPantalla - activos);
+    for (let i = 0; i < cantidad; i++) {
+      const tipo = Phaser.Utils.Array.GetRandom(oleada.tipos);
+      this.generarEnemigoFueraDeVista(tipo);
+    }
+  }
+
+  private calcularPosicionFueraDeVista(): { x: number; y: number } {
     const vista = this.cameras.main.worldView;
-    const margen = equilibrio.oleadaInicial.margenFueraDeVista;
-    const { ancho: anchoMundo, alto: altoMundo } = equilibrio.mundo;
-    const bordeSeguro = 18;
+    const margen = equilibrio.margenFueraDeVista;
+    const { ancho: anchoMundo, alto: altoMundo } = oficina;
+    const bordeSeguro = 24;
 
     const bordesValidos: Array<'arriba' | 'abajo' | 'izquierda' | 'derecha'> = [];
     if (vista.top - margen >= bordeSeguro) bordesValidos.push('arriba');
@@ -453,12 +988,7 @@ export class EscenaJuego extends Phaser.Scene {
     if (vista.left - margen >= bordeSeguro) bordesValidos.push('izquierda');
     if (vista.right + margen <= anchoMundo - bordeSeguro) bordesValidos.push('derecha');
 
-    if (bordesValidos.length === 0) return;
-
-    const borde = Phaser.Utils.Array.GetRandom(bordesValidos);
-    let x = this.jugador.x;
-    let y = this.jugador.y;
-
+    const borde = bordesValidos.length > 0 ? Phaser.Utils.Array.GetRandom(bordesValidos) : 'abajo';
     const minX = Math.max(bordeSeguro, vista.left - margen);
     const maxX = Math.min(anchoMundo - bordeSeguro, vista.right + margen);
     const minY = Math.max(bordeSeguro, vista.top - margen);
@@ -466,53 +996,254 @@ export class EscenaJuego extends Phaser.Scene {
 
     switch (borde) {
       case 'arriba':
-        x = Phaser.Math.Between(Math.round(minX), Math.round(maxX));
-        y = Math.max(bordeSeguro, vista.top - margen);
-        break;
+        return {
+          x: Phaser.Math.Between(Math.round(minX), Math.round(maxX)),
+          y: Math.max(bordeSeguro, vista.top - margen),
+        };
       case 'abajo':
-        x = Phaser.Math.Between(Math.round(minX), Math.round(maxX));
-        y = Math.min(altoMundo - bordeSeguro, vista.bottom + margen);
-        break;
+        return {
+          x: Phaser.Math.Between(Math.round(minX), Math.round(maxX)),
+          y: Math.min(altoMundo - bordeSeguro, vista.bottom + margen),
+        };
       case 'izquierda':
-        x = Math.max(bordeSeguro, vista.left - margen);
-        y = Phaser.Math.Between(Math.round(minY), Math.round(maxY));
-        break;
+        return {
+          x: Math.max(bordeSeguro, vista.left - margen),
+          y: Phaser.Math.Between(Math.round(minY), Math.round(maxY)),
+        };
       case 'derecha':
-        x = Math.min(anchoMundo - bordeSeguro, vista.right + margen);
-        y = Phaser.Math.Between(Math.round(minY), Math.round(maxY));
-        break;
+      default:
+        return {
+          x: Math.min(anchoMundo - bordeSeguro, vista.right + margen),
+          y: Phaser.Math.Between(Math.round(minY), Math.round(maxY)),
+        };
     }
+  }
 
-    const enemigo = this.grupoEnemigos.get(
-      x,
-      y,
-      `enemigo_${this.enemigoBase.id}`
-    ) as EnemigoSprite | null;
+  private generarEnemigoFueraDeVista(tipoId: string): void {
+    const datos = mapaEnemigos.get(tipoId) ?? enemigosLista[0];
+    const pos = this.calcularPosicionFueraDeVista();
+    const textura = this.textures.exists(`enemigo_${datos.id}`)
+      ? `enemigo_${datos.id}`
+      : 'enemigo_bug';
 
+    const enemigo = this.grupoEnemigos.get(pos.x, pos.y, textura) as EnemigoSprite | null;
     if (!enemigo) return;
 
-    enemigo.enableBody(true, x, y, true, true);
-    enemigo.setDepth(15);
+    enemigo.enableBody(true, pos.x, pos.y, true, true);
+    enemigo.setTexture(textura);
+    enemigo.setDepth(datos.id === 'excel_gigante' ? 24 : 22);
     enemigo.setOrigin(0.5, 0.5);
     enemigo.clearTint();
     enemigo.setScale(1, 1);
     enemigo.setRotation(0);
 
-    const radio = this.enemigoBase.radioColision;
+    const radio = datos.radioColision;
     const cuerpo = enemigo.body as Phaser.Physics.Arcade.Body;
-    cuerpo.setCircle(radio, enemigo.width / 2 - radio, enemigo.height / 2 - radio);
+    cuerpo.setCircle(radio, Math.round(enemigo.width / 2 - radio), Math.round(enemigo.height / 2 - radio));
 
-    enemigo.vidaMaxima = this.enemigoBase.vida;
-    enemigo.vidaActual = this.enemigoBase.vida;
-    enemigo.danoContacto = this.enemigoBase.danoContacto;
-    enemigo.velocidadBase = this.enemigoBase.velocidad;
+    enemigo.tipoId = datos.id;
+    enemigo.esJefe = false;
+    enemigo.vidaMaxima = datos.vida;
+    enemigo.vidaActual = datos.vida;
+    enemigo.danoContacto = datos.dano;
+    enemigo.velocidadBase = datos.velocidad * equilibrio.mundo.escalaVelocidadMapa;
+    enemigo.xpValor = datos.xp;
     enemigo.empujeHasta = 0;
+    enemigo.confundidoHasta = 0;
+    enemigo.anguloConfusion = 0;
     enemigo.faseAnimacion = Phaser.Math.FloatBetween(0, Math.PI * 2);
+  }
+
+  private invocarJefeBalero(): void {
+    this.jefeAparecido = true;
+    const cfg = equilibrio.jefeFinal;
+    const pos = this.calcularPosicionFueraDeVista();
+    const textura = this.textures.exists('sprite_balero') ? 'sprite_balero' : 'jefe_balero_respaldo';
+
+    const sombra = this.add
+      .image(pos.x, pos.y - 2, 'sombra_pies')
+      .setScale(2.1)
+      .setDepth(21);
+
+    const sprite = this.physics.add
+      .sprite(pos.x, pos.y, textura)
+      .setOrigin(0.5, 0.92)
+      .setDepth(26) as EnemigoSprite;
+
+    const escalaBase = cfg.altoSpritePantalla / sprite.height;
+    sprite.setScale(escalaBase);
+
+    const radioMundo = 32;
+    const radioTextura = Math.max(12, Math.round(radioMundo / escalaBase));
+    const cuerpo = sprite.body as Phaser.Physics.Arcade.Body;
+    cuerpo.setCircle(
+      radioTextura,
+      Math.round(sprite.width / 2 - radioTextura),
+      Math.round(sprite.height - radioTextura * 1.9)
+    );
+
+    sprite.tipoId = cfg.id;
+    sprite.esJefe = true;
+    sprite.vidaMaxima = cfg.vida;
+    sprite.vidaActual = cfg.vida;
+    sprite.danoContacto = cfg.dano;
+    sprite.velocidadBase = cfg.velocidad * equilibrio.mundo.escalaVelocidadMapa;
+    sprite.xpValor = 0;
+    sprite.empujeHasta = 0;
+    sprite.confundidoHasta = 0;
+    sprite.anguloConfusion = 0;
+    sprite.faseAnimacion = 0;
+
+    this.physics.add.overlap(this.jugador, sprite, this.alTocarEnemigo, undefined, this);
+
+    // Bocadillo propio de Balero
+    const bocadilloFondo = this.add.graphics();
+    const bocadilloTexto = this.add
+      .text(0, 0, '', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#450a0a',
+        align: 'center',
+        wordWrap: { width: 176 },
+      })
+      .setOrigin(0.5, 0.5);
+    const bocadilloContenedor = this.add
+      .container(pos.x, pos.y - cfg.altoSpritePantalla - 8, [bocadilloFondo, bocadilloTexto])
+      .setDepth(76)
+      .setVisible(false);
+
+    this.jefe = {
+      sprite,
+      sombra,
+      escalaBase,
+      proximaEmbestidaMs: this.tiempoSobrevividoMs + 7000,
+      embestidaPreparandoHasta: 0,
+      embestidaActivaHasta: 0,
+      embestidaVx: 0,
+      embestidaVy: 0,
+      proximaConfusionMs: this.tiempoSobrevividoMs + 22000,
+      hitosInvocacionDisparados: new Set<number>(),
+      bocadilloContenedor,
+      bocadilloFondo,
+      bocadilloTexto,
+      bocadilloHasta: 0,
+    };
+
+    this.hudJefeMarco.setVisible(true);
+    this.hudJefeRelleno.setVisible(true);
+    this.hudJefeTexto.setVisible(true);
+    this.actualizarBarraJefe();
+
+    this.mostrarAlertaBanner('⚠️ ¡LA GRAN ACTUALIZACIÓN! — BALERO', '#f87171', 3600);
+    this.mostrarBocadilloJefe(Phaser.Utils.Array.GetRandom(cfg.frasesEntrada));
+    this.cameras.main.shake(260, 0.012);
+  }
+
+  private mostrarBocadilloJefe(frase: string): void {
+    if (!this.jefe) return;
+    this.dibujarBocadillo(this.jefe.bocadilloFondo, this.jefe.bocadilloTexto, frase, 0xfee2e2);
+    this.jefe.bocadilloHasta = this.tiempoSobrevividoMs + 3200;
+    this.jefe.bocadilloContenedor.setVisible(true);
+  }
+
+  private actualizarJefe(deltaMs: number): void {
+    if (!this.jefe || !this.jefe.sprite.active) return;
+
+    const jefe = this.jefe;
+    const sprite = jefe.sprite;
+    const cuerpo = sprite.body as Phaser.Physics.Arcade.Body;
+    const ahora = this.tiempoSobrevividoMs;
+    const factorLento = ahora < this.enemigosRalentizadosHasta ? 0.5 : 1;
+
+    jefe.sombra.setPosition(sprite.x, sprite.y - 2);
+
+    // 1. Ataque por hitos de vida (66% y 33%): invoca 10 bugs
+    const pctVida = (sprite.vidaActual / sprite.vidaMaxima) * 100;
+    const ataqueInvocar = equilibrio.jefeFinal.ataques.find((a) => a.tipo === 'invoca_10_bugs');
+    if (ataqueInvocar?.al_vida_pct) {
+      for (const hito of ataqueInvocar.al_vida_pct) {
+        if (pctVida <= hito && !jefe.hitosInvocacionDisparados.has(hito)) {
+          jefe.hitosInvocacionDisparados.add(hito);
+          this.mostrarBocadilloJefe(ataqueInvocar.frase);
+          this.mostrarAlertaBanner('¡Balero invoca 10 bugs!', '#fca5a5');
+          for (let i = 0; i < 10; i++) {
+            this.generarEnemigoFueraDeVista('bug');
+          }
+        }
+      }
+    }
+
+    // 2. Ataque confunde controles 2 s cada 25 s
+    const ataqueConfunde = equilibrio.jefeFinal.ataques.find(
+      (a) => a.tipo === 'confunde_controles_2s'
+    );
+    if (ataqueConfunde && ahora >= jefe.proximaConfusionMs) {
+      jefe.proximaConfusionMs = ahora + (ataqueConfunde.cada_s ?? 25) * 1000;
+      this.controlesInvertidosHasta = ahora + 2000;
+      this.mostrarBocadilloJefe(ataqueConfunde.frase);
+    }
+
+    // 3. Ataque embestida cada 8 s
+    const ataqueEmbestida = equilibrio.jefeFinal.ataques.find((a) => a.tipo === 'embestida');
+    if (
+      ataqueEmbestida &&
+      ahora >= jefe.proximaEmbestidaMs &&
+      ahora >= jefe.embestidaActivaHasta &&
+      ahora >= jefe.embestidaPreparandoHasta
+    ) {
+      jefe.proximaEmbestidaMs = ahora + (ataqueEmbestida.cada_s ?? 8) * 1000;
+      jefe.embestidaPreparandoHasta = ahora + 720;
+      jefe.embestidaActivaHasta = ahora + 720 + 680;
+      const ang = Phaser.Math.Angle.Between(sprite.x, sprite.y, this.jugador.x, this.jugador.y);
+      const velEmbestida = sprite.velocidadBase * 3.8;
+      jefe.embestidaVx = Math.cos(ang) * velEmbestida;
+      jefe.embestidaVy = Math.sin(ang) * velEmbestida;
+      this.mostrarBocadilloJefe(ataqueEmbestida.frase);
+    }
+
+    if (ahora < jefe.embestidaPreparandoHasta) {
+      // Telegrafiado rojo antes de embestir
+      cuerpo.setVelocity(0, 0);
+      sprite.setTint(Math.floor(ahora / 70) % 2 === 0 ? 0xf87171 : 0xffffff);
+    } else if (ahora < jefe.embestidaActivaHasta) {
+      cuerpo.setVelocity(jefe.embestidaVx * factorLento, jefe.embestidaVy * factorLento);
+      sprite.setTint(0xfca5a5);
+    } else {
+      sprite.clearTint();
+      const dx = this.jugador.x - sprite.x;
+      const dy = this.jugador.y - 16 - sprite.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const vel = sprite.velocidadBase * factorLento;
+      cuerpo.setVelocity((dx / dist) * vel, (dy / dist) * vel);
+      sprite.setFlipX(dx < 0);
+      sprite.faseAnimacion += (deltaMs / 1000) * 8;
+      sprite.setRotation(Math.sin(sprite.faseAnimacion) * 0.06);
+    }
+
+    // Actualizar posición del bocadillo de Balero
+    if (jefe.bocadilloContenedor.visible) {
+      if (ahora >= jefe.bocadilloHasta) {
+        jefe.bocadilloContenedor.setVisible(false);
+      } else {
+        const vista = this.cameras.main.worldView;
+        const bx = Phaser.Math.Clamp(sprite.x, vista.left + 95, vista.right - 95);
+        const by = Math.max(vista.top + 108, sprite.y - equilibrio.jefeFinal.altoSpritePantalla - 6);
+        jefe.bocadilloContenedor.setPosition(Math.round(bx), Math.round(by));
+      }
+    }
+  }
+
+  private actualizarBarraJefe(): void {
+    if (!this.jefe || !this.jefe.sprite.active) return;
+    const prop = Phaser.Math.Clamp(this.jefe.sprite.vidaActual / this.jefe.sprite.vidaMaxima, 0, 1);
+    this.hudJefeRelleno.width = Math.max(0, Math.round(this.anchoMaxBarraJefe * prop));
   }
 
   private actualizarEnemigos(tiempo: number, delta: number): void {
     const objetivoX = this.jugador.x;
-    const objetivoY = this.jugador.y - 6;
+    const objetivoY = this.jugador.y - 22;
+    const factorLento = this.tiempoSobrevividoMs < this.enemigosRalentizadosHasta ? 0.5 : 1;
 
     for (const hijo of this.grupoEnemigos.getChildren()) {
       const enemigo = hijo as EnemigoSprite;
@@ -523,161 +1254,344 @@ export class EscenaJuego extends Phaser.Scene {
       const dy = objetivoY - enemigo.y;
 
       if (tiempo >= enemigo.empujeHasta) {
-        const distancia = Math.hypot(dx, dy) || 1;
-        cuerpo.setVelocity(
-          (dx / distancia) * enemigo.velocidadBase,
-          (dy / distancia) * enemigo.velocidadBase
-        );
+        const vel = enemigo.velocidadBase * factorLento;
+        if (this.tiempoSobrevividoMs < enemigo.confundidoHasta) {
+          cuerpo.setVelocity(
+            Math.cos(enemigo.anguloConfusion) * vel * 0.85,
+            Math.sin(enemigo.anguloConfusion) * vel * 0.85
+          );
+        } else {
+          const distancia = Math.hypot(dx, dy) || 1;
+          cuerpo.setVelocity((dx / distancia) * vel, (dy / distancia) * vel);
+        }
       }
 
       enemigo.setFlipX(dx < 0);
-      enemigo.faseAnimacion += (delta / 1000) * 11;
+      enemigo.faseAnimacion += (delta / 1000) * 11 * factorLento;
       enemigo.setRotation(Math.sin(enemigo.faseAnimacion) * 0.12);
     }
   }
 
-  private actualizarArmaAutomatica(delta: number): void {
-    const arma = this.personajeActual.arma;
-    this.acumuladorDisparoMs += delta;
-
-    if (this.acumuladorDisparoMs < arma.cadenciaMs) return;
-
-    const objetivo = this.buscarEnemigoMasCercano(arma.alcance);
-    if (!objetivo) return;
-
-    this.acumuladorDisparoMs = 0;
-    this.dispararProyectil(objetivo);
-  }
-
-  private buscarEnemigoMasCercano(alcanceMaximo: number): EnemigoSprite | null {
-    let masCercano: EnemigoSprite | null = null;
-    let distanciaMinSq = alcanceMaximo * alcanceMaximo;
-
+  private confundirEnemigosCercanos(radio: number, duracionMs: number): void {
+    const radioSq = radio * radio;
     for (const hijo of this.grupoEnemigos.getChildren()) {
-      const enemigo = hijo as EnemigoSprite;
-      if (!enemigo.active) continue;
-
-      const dx = enemigo.x - this.jugador.x;
-      const dy = enemigo.y - (this.jugador.y - 8);
-      const distSq = dx * dx + dy * dy;
-
-      if (distSq <= distanciaMinSq) {
-        distanciaMinSq = distSq;
-        masCercano = enemigo;
+      const e = hijo as EnemigoSprite;
+      if (!e.active) continue;
+      const dx = e.x - this.jugador.x;
+      const dy = e.y - this.jugador.y;
+      if (dx * dx + dy * dy <= radioSq) {
+        e.confundidoHasta = this.tiempoSobrevividoMs + duracionMs;
+        e.anguloConfusion = Phaser.Math.FloatBetween(0, Math.PI * 2);
       }
     }
-
-    return masCercano;
+    this.mostrarAlertaBanner('★ ¡Enemigos despistados!', '#c084fc');
   }
 
-  private dispararProyectil(objetivo: EnemigoSprite): void {
-    const arma = this.personajeActual.arma;
-    const origenX = this.jugador.x;
-    const origenY = this.jugador.y - 10;
-
-    const proyectil = this.grupoProyectiles.get(
-      origenX,
-      origenY,
-      'proyectil_disparo'
-    ) as ProyectilSprite | null;
-
-    if (!proyectil) return;
-
-    proyectil.enableBody(true, origenX, origenY, true, true);
-    proyectil.setDepth(18);
-    proyectil.setOrigin(0.5, 0.5);
-
-    const angulo = Phaser.Math.Angle.Between(origenX, origenY, objetivo.x, objetivo.y);
-    proyectil.setRotation(angulo);
-
-    const cuerpo = proyectil.body as Phaser.Physics.Arcade.Body;
-    cuerpo.setCircle(5, proyectil.width / 2 - 5, proyectil.height / 2 - 5);
-    cuerpo.setVelocity(
-      Math.cos(angulo) * arma.velocidadProyectil,
-      Math.sin(angulo) * arma.velocidadProyectil
-    );
-
-    proyectil.dano = arma.dano;
-    proyectil.origenX = origenX;
-    proyectil.origenY = origenY;
-    proyectil.alcanceMaximo = arma.alcance * 1.15;
-  }
-
-  private actualizarProyectiles(): void {
-    const { ancho, alto } = equilibrio.mundo;
-
-    for (const hijo of this.grupoProyectiles.getChildren()) {
-      const proyectil = hijo as ProyectilSprite;
-      if (!proyectil.active) continue;
-
-      const recorrido = Phaser.Math.Distance.Between(
-        proyectil.origenX,
-        proyectil.origenY,
-        proyectil.x,
-        proyectil.y
-      );
-
-      if (
-        recorrido >= proyectil.alcanceMaximo ||
-        proyectil.x < -20 ||
-        proyectil.x > ancho + 20 ||
-        proyectil.y < -20 ||
-        proyectil.y > alto + 20
-      ) {
-        proyectil.disableBody(true, true);
-      }
-    }
-  }
-
-  private alImpactarProyectil(
-    objetoProyectil:
-      | Phaser.Types.Physics.Arcade.GameObjectWithBody
-      | Phaser.Physics.Arcade.Body
-      | Phaser.Physics.Arcade.StaticBody
-      | Phaser.Tilemaps.Tile,
-    objetoEnemigo:
-      | Phaser.Types.Physics.Arcade.GameObjectWithBody
-      | Phaser.Physics.Arcade.Body
-      | Phaser.Physics.Arcade.StaticBody
-      | Phaser.Tilemaps.Tile
+  private danarObjetivo(
+    objetivo: ObjetivoCombate,
+    dano: number,
+    origenX: number,
+    origenY: number,
+    empuje = equilibrio.feedback.empujeGolpe
   ): void {
-    const proyectil = objetoProyectil as ProyectilSprite;
-    const enemigo = objetoEnemigo as EnemigoSprite;
+    if (!objetivo.active || this.partidaTerminada) return;
+    const enemigo = objetivo as EnemigoSprite;
 
-    if (!proyectil.active || !enemigo.active) return;
+    enemigo.vidaActual -= dano;
 
-    proyectil.disableBody(true, true);
-    enemigo.vidaActual -= proyectil.dano;
-
-    // Breve destello blanco y pequeño empuje al recibir impacto (API Phaser 4)
+    // Destello blanco API Phaser 4
     enemigo.setTint(0xffffff);
     enemigo.tintMode = Phaser.TintModes.FILL;
     this.time.delayedCall(equilibrio.feedback.duracionGolpeEnemigoMs, () => {
       if (enemigo.active) enemigo.clearTint();
     });
 
-    const anguloEmpuje = Phaser.Math.Angle.Between(
-      this.jugador.x,
-      this.jugador.y,
-      enemigo.x,
-      enemigo.y
-    );
-    const cuerpoEnemigo = enemigo.body as Phaser.Physics.Arcade.Body;
-    cuerpoEnemigo.setVelocity(
-      Math.cos(anguloEmpuje) * equilibrio.feedback.empujeGolpe,
-      Math.sin(anguloEmpuje) * equilibrio.feedback.empujeGolpe
-    );
-    enemigo.empujeHasta = this.time.now + equilibrio.feedback.duracionGolpeEnemigoMs;
+    if (!enemigo.esJefe && empuje > 0) {
+      const anguloEmpuje = Phaser.Math.Angle.Between(origenX, origenY, enemigo.x, enemigo.y);
+      const cuerpo = enemigo.body as Phaser.Physics.Arcade.Body;
+      cuerpo.setVelocity(Math.cos(anguloEmpuje) * empuje, Math.sin(anguloEmpuje) * empuje);
+      enemigo.empujeHasta = this.time.now + equilibrio.feedback.duracionGolpeEnemigoMs;
+    }
 
     this.emisorParticulas.setParticleTint(0xfde68a);
     this.emisorParticulas.explode(4, enemigo.x, enemigo.y);
 
+    if (enemigo.esJefe) {
+      this.actualizarBarraJefe();
+      if (enemigo.vidaActual <= 0) {
+        this.alDerrotarJefe();
+      }
+      return;
+    }
+
     if (enemigo.vidaActual <= 0) {
       this.emisorParticulas.setParticleTint(0xef4444);
       this.emisorParticulas.explode(10, enemigo.x, enemigo.y);
+      this.soltarGemaXP(enemigo.x, enemigo.y, enemigo.xpValor);
       enemigo.disableBody(true, true);
       this.enemigosEliminados += 1;
-      this.textoBajas.setText(`BUGS: ${this.enemigosEliminados}`);
+      this.textoBajas.setText(String(this.enemigosEliminados));
+    }
+  }
+
+  private soltarGemaXP(x: number, y: number, valor: number): void {
+    const clave =
+      valor >= 10
+        ? 'gema_xp_10'
+        : valor >= 3
+          ? 'gema_xp_3'
+          : valor >= 2
+            ? 'gema_xp_2'
+            : 'gema_xp_1';
+    const sprite = this.add.image(x, y, clave).setDepth(16).setOrigin(0.5, 0.5);
+    this.gemasXP.push({ sprite, valor, atrayendo: false });
+  }
+
+  private actualizarGemasXP(deltaMs: number): void {
+    const dt = deltaMs / 1000;
+    const radioRecogida =
+      equilibrio.progresion.radioRecogida * Math.pow(1.3, this.nivelesMejoras['iman'] ?? 0);
+    const jx = this.jugador.x;
+    const jy = this.jugador.y - 26;
+
+    for (let i = this.gemasXP.length - 1; i >= 0; i--) {
+      const gema = this.gemasXP[i];
+      const dx = jx - gema.sprite.x;
+      const dy = jy - gema.sprite.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= radioRecogida) {
+        gema.atrayendo = true;
+      }
+
+      if (gema.atrayendo) {
+        const velAtraccion = 340;
+        const paso = velAtraccion * dt;
+        if (dist <= paso + 14) {
+          gema.sprite.destroy();
+          this.gemasXP.splice(i, 1);
+          this.sumarXP(gema.valor);
+          continue;
+        }
+        gema.sprite.x += (dx / dist) * paso;
+        gema.sprite.y += (dy / dist) * paso;
+      }
+    }
+  }
+
+  private sumarXP(cantidad: number): void {
+    this.xpActual += cantidad;
+    this.actualizarBarraXP();
+
+    if (this.xpActual >= this.xpSiguiente && !this.pausadoPorMejora && !this.partidaTerminada) {
+      this.subirDeNivel();
+    }
+  }
+
+  private actualizarBarraXP(): void {
+    const prop = Phaser.Math.Clamp(this.xpActual / Math.max(1, this.xpSiguiente), 0, 1);
+    this.barraXpRelleno.width = Math.round(this.anchoMaxBarraXp * prop);
+    this.textoNivel.setText(`NV. ${this.nivel}`);
+  }
+
+  private subirDeNivel(): void {
+    this.xpActual -= this.xpSiguiente;
+    this.nivel += 1;
+    this.xpSiguiente = this.calcularXpNecesaria(this.nivel);
+
+    let desbloqueoEspecial = false;
+    if (this.nivel === equilibrio.progresion.nivelEspecial && !this.especialNivel5Activo) {
+      this.especialNivel5Activo = true;
+      desbloqueoEspecial = true;
+    }
+
+    this.actualizarBarraXP();
+    this.abrirSelectorMejoras(desbloqueoEspecial);
+  }
+
+  private abrirSelectorMejoras(desbloqueoEspecial: boolean): void {
+    this.pausadoPorMejora = true;
+    this.physics.pause();
+    this.joystick.establecerHabilitado(false);
+
+    const disponibles = mejorasLista.filter(
+      (m) => (this.nivelesMejoras[m.id] ?? 0) < m.max
+    );
+    const barajadas = Phaser.Utils.Array.Shuffle([...disponibles]);
+    const opciones = barajadas.slice(0, equilibrio.progresion.opcionesPorNivel);
+
+    // Si ya completó todas las mejoras, ofrecer curación de emergencia
+    if (opciones.length === 0) {
+      this.vidaActual = Math.min(this.vidaMaxima, this.vidaActual + 35);
+      this.actualizarBarraVida();
+      this.cerrarSelectorMejoras();
+      return;
+    }
+
+    const ancho = this.scale.width;
+    const alto = this.scale.height;
+    const cx = Math.round(ancho / 2);
+    const cy = Math.round(alto / 2);
+
+    this.fondoMejora = this.add
+      .rectangle(cx, cy, ancho, alto, 0x020617, 0.78)
+      .setScrollFactor(0)
+      .setDepth(208);
+
+    const altoPanel = desbloqueoEspecial ? 378 : 326;
+    const marco = this.add
+      .rectangle(cx, cy, 316, altoPanel, 0x0f172a, 0.97)
+      .setStrokeStyle(3, 0xfde047, 1)
+      .setScrollFactor(0)
+      .setDepth(209);
+
+    const yTitulo = -Math.round(altoPanel / 2) + 28;
+    const titulo = this.add
+      .text(cx, cy + yTitulo, `¡NIVEL ${this.nivel}! ELIGE MEJORA`, {
+        fontFamily: 'monospace',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(210);
+
+    this.elementosMejora = [
+      { objeto: marco, offsetY: 0 },
+      { objeto: titulo, offsetY: yTitulo },
+    ];
+
+    let yInicioTarjetas = yTitulo + 52;
+
+    if (desbloqueoEspecial) {
+      const esp = this.personajeActual.especialNivel5;
+      const cajaEsp = this.add
+        .rectangle(cx, cy + yTitulo + 42, 286, 44, 0x422006, 1)
+        .setStrokeStyle(2, 0xfacc15, 1)
+        .setScrollFactor(0)
+        .setDepth(210);
+      const textoEsp = this.add
+        .text(cx, cy + yTitulo + 42, `★ ESPECIAL NV.5: ${esp.nombre}\n${esp.efecto}`, {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fef08a',
+          align: 'center',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(211);
+
+      this.elementosMejora.push(
+        { objeto: cajaEsp, offsetY: yTitulo + 42 },
+        { objeto: textoEsp, offsetY: yTitulo + 42 }
+      );
+      yInicioTarjetas = yTitulo + 104;
+    }
+
+    const elecciones: Array<() => void> = [];
+    const pasoTarjeta = 82;
+
+    opciones.forEach((mejora, idx) => {
+      const offsetY = yInicioTarjetas + idx * pasoTarjeta;
+      const nivelActual = this.nivelesMejoras[mejora.id] ?? 0;
+      const colorBorde = Phaser.Display.Color.HexStringToColor(mejora.color).color;
+
+      const boton = this.add
+        .rectangle(cx, cy + offsetY, 286, 68, 0x1e293b, 1)
+        .setStrokeStyle(2, colorBorde, 1)
+        .setScrollFactor(0)
+        .setDepth(212)
+        .setInteractive({ useHandCursor: true });
+
+      const textoNombre = this.add
+        .text(
+          cx,
+          cy + offsetY - 13,
+          `[${idx + 1}] ${mejora.nombre.toUpperCase()} (${nivelActual + 1}/${mejora.max})`,
+          {
+            fontFamily: 'monospace',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#ffffff',
+          }
+        )
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(213);
+
+      const textoEfecto = this.add
+        .text(cx, cy + offsetY + 12, mejora.efecto, {
+          fontFamily: 'monospace',
+          fontSize: '11px',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(213);
+
+      const elegir = () => {
+        if (!this.pausadoPorMejora) return;
+        this.aplicarMejora(mejora);
+        this.cerrarSelectorMejoras();
+      };
+      elecciones.push(elegir);
+
+      boton.on('pointerover', () => boton.setFillStyle(0x334155, 1));
+      boton.on('pointerout', () => boton.setFillStyle(0x1e293b, 1));
+      boton.on('pointerdown', elegir);
+
+      this.elementosMejora.push(
+        { objeto: boton, offsetY },
+        { objeto: textoNombre, offsetY: offsetY - 13 },
+        { objeto: textoEfecto, offsetY: offsetY + 12 }
+      );
+    });
+
+    // Atajos de teclado 1 / 2 / 3 compatibles con teclado principal y numérico en Phaser 4
+    if (this.input.keyboard) {
+      this.atajosMejora = (evento: KeyboardEvent) => {
+        if (!this.pausadoPorMejora) return;
+        const idx = Number.parseInt(evento.key, 10) - 1;
+        if (idx >= 0 && idx < elecciones.length) {
+          elecciones[idx]();
+        }
+      };
+      this.input.keyboard.on('keydown', this.atajosMejora);
+    }
+  }
+
+  private aplicarMejora(mejora: DatosMejora): void {
+    this.nivelesMejoras[mejora.id] = (this.nivelesMejoras[mejora.id] ?? 0) + 1;
+
+    if (mejora.id === 'backup') {
+      this.vidaMaxima += 20;
+      this.vidaActual = Math.min(this.vidaMaxima, this.vidaActual + 30);
+      this.actualizarBarraVida();
+    }
+  }
+
+  private cerrarSelectorMejoras(): void {
+    if (this.atajosMejora) {
+      this.input.keyboard?.off('keydown', this.atajosMejora);
+      this.atajosMejora = undefined;
+    }
+
+    this.fondoMejora?.destroy();
+    this.fondoMejora = undefined;
+    for (const item of this.elementosMejora) {
+      item.objeto.destroy();
+    }
+    this.elementosMejora = [];
+
+    this.pausadoPorMejora = false;
+    this.physics.resume();
+    this.joystick.establecerHabilitado(true);
+
+    // Si quedó XP acumulada suficiente para otro nivel, subir de nuevo
+    if (this.xpActual >= this.xpSiguiente && !this.partidaTerminada) {
+      this.subirDeNivel();
     }
   }
 
@@ -693,7 +1607,7 @@ export class EscenaJuego extends Phaser.Scene {
       | Phaser.Physics.Arcade.StaticBody
       | Phaser.Tilemaps.Tile
   ): void {
-    if (this.partidaTerminada) return;
+    if (this.partidaTerminada || this.pausadoPorMejora) return;
     const enemigo = objetoEnemigo as EnemigoSprite;
     if (!enemigo.active) return;
 
@@ -704,7 +1618,6 @@ export class EscenaJuego extends Phaser.Scene {
     this.vidaActual = Math.max(0, this.vidaActual - enemigo.danoContacto);
     this.actualizarBarraVida();
 
-    // Feedback visual de daño
     this.jugador.setTint(0xf87171);
     this.time.delayedCall(150, () => {
       if (this.jugador.active && !this.partidaTerminada) {
@@ -717,30 +1630,90 @@ export class EscenaJuego extends Phaser.Scene {
       equilibrio.feedback.intensidadSacudida
     );
 
-    // Separar ligeramente al enemigo que ha golpeado
-    const angulo = Phaser.Math.Angle.Between(this.jugador.x, this.jugador.y, enemigo.x, enemigo.y);
-    const cuerpoEnemigo = enemigo.body as Phaser.Physics.Arcade.Body;
-    cuerpoEnemigo.setVelocity(Math.cos(angulo) * 140, Math.sin(angulo) * 140);
-    enemigo.empujeHasta = ahora + 160;
+    if (!enemigo.esJefe) {
+      const angulo = Phaser.Math.Angle.Between(
+        this.jugador.x,
+        this.jugador.y - 20,
+        enemigo.x,
+        enemigo.y
+      );
+      const cuerpo = enemigo.body as Phaser.Physics.Arcade.Body;
+      cuerpo.setVelocity(Math.cos(angulo) * 145, Math.sin(angulo) * 145);
+      enemigo.empujeHasta = ahora + 160;
+    }
 
     if (this.vidaActual <= 0) {
-      this.finalizarPartida();
+      // Mejora "git revert": revive una vez con media vida
+      if ((this.nivelesMejoras['revert'] ?? 0) > 0 && !this.revertUsado) {
+        this.revertUsado = true;
+        this.vidaActual = Math.round(this.vidaMaxima * 0.5);
+        this.invulnerableHasta = ahora + 1800;
+        this.actualizarBarraVida();
+        this.mostrarAlertaBanner('git revert HEAD! Revivido con 50% vida', '#f472b6', 2800);
+        this.emisorParticulas.setParticleTint(0xf472b6);
+        this.emisorParticulas.explode(20, this.jugador.x, this.jugador.y - 30);
+        // Empujar a todos los enemigos cercanos
+        for (const hijo of this.grupoEnemigos.getChildren()) {
+          const e = hijo as EnemigoSprite;
+          if (!e.active) continue;
+          const dist = Phaser.Math.Distance.Between(this.jugador.x, this.jugador.y, e.x, e.y);
+          if (dist < 180) {
+            const ang = Phaser.Math.Angle.Between(this.jugador.x, this.jugador.y, e.x, e.y);
+            (e.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(ang) * 260, Math.sin(ang) * 260);
+            e.empujeHasta = ahora + 350;
+          }
+        }
+        return;
+      }
+
+      this.finalizarPartida(false);
     }
+  }
+
+  private alDerrotarJefe(): void {
+    if (!this.jefe) return;
+    const { x, y } = this.jefe.sprite;
+    this.emisorParticulas.setParticleTint(0xfde047);
+    this.emisorParticulas.explode(32, x, y - 40);
+    this.jefe.sprite.disableBody(true, true);
+    this.jefe.sombra.destroy();
+    this.jefe.bocadilloContenedor.destroy();
+    this.hudJefeMarco.setVisible(false);
+    this.hudJefeRelleno.setVisible(false);
+    this.hudJefeTexto.setVisible(false);
+    this.finalizarPartida(true);
+  }
+
+  private mostrarAlertaBanner(texto: string, color = '#fde047', duracionMs = 2400): void {
+    this.bannerAlerta.setText(texto).setColor(color).setVisible(true).setAlpha(1);
+    this.tweens.killTweensOf(this.bannerAlerta);
+    this.tweens.add({
+      targets: this.bannerAlerta,
+      alpha: 0,
+      delay: duracionMs,
+      duration: 450,
+      onComplete: () => this.bannerAlerta.setVisible(false),
+    });
   }
 
   private actualizarBarraVida(): void {
     const proporcion = Phaser.Math.Clamp(this.vidaActual / this.vidaMaxima, 0, 1);
-    this.barraVidaRelleno.width = Math.max(0, Math.round(108 * proporcion));
+    const anchoBarra = Math.max(0, Math.round(this.anchoMaxBarraVida * proporcion));
+    this.barraVidaRelleno.width = anchoBarra;
+    this.barraVidaBrillo.width = anchoBarra;
 
     if (proporcion > 0.5) {
       this.barraVidaRelleno.setFillStyle(0x22c55e, 1);
+      this.barraVidaBrillo.setFillStyle(0x86efac, 0.75);
     } else if (proporcion > 0.25) {
       this.barraVidaRelleno.setFillStyle(0xf59e0b, 1);
+      this.barraVidaBrillo.setFillStyle(0xfde68a, 0.75);
     } else {
       this.barraVidaRelleno.setFillStyle(0xef4444, 1);
+      this.barraVidaBrillo.setFillStyle(0xfca5a5, 0.75);
     }
 
-    this.textoVida.setText(`${this.vidaActual}/${this.vidaMaxima}`);
+    this.textoVida.setText(`${Math.ceil(this.vidaActual)}/${this.vidaMaxima}`);
   }
 
   private actualizarTextoTiempo(): void {
@@ -753,93 +1726,140 @@ export class EscenaJuego extends Phaser.Scene {
     }
   }
 
-  private finalizarPartida(): void {
+  private finalizarPartida(victoria: boolean): void {
     this.partidaTerminada = true;
     this.joystick.establecerHabilitado(false);
+    this.bocadilloContenedor.setVisible(false);
+    this.textoEstadoJugador.setVisible(false);
 
-    // Detener física y movimiento
     this.physics.pause();
-    this.jugador.setTint(0xef4444).setAlpha(0.85);
+    if (!victoria) {
+      this.jugador.setTint(0xef4444).setAlpha(0.85);
+    }
 
     const ancho = this.scale.width;
     const alto = this.scale.height;
+    const cx = Math.round(ancho / 2);
+    const cy = Math.round(alto / 2);
 
     this.fondoFinPartida = this.add
-      .rectangle(ancho / 2, alto / 2, ancho, alto, 0x020617, 0.72)
+      .rectangle(cx, cy, ancho, alto, 0x020617, 0.78)
       .setScrollFactor(0)
-      .setDepth(200)
-      .setInteractive();
+      .setDepth(200);
 
+    const colorBorde = victoria ? 0x22c55e : 0xef4444;
     const tarjeta = this.add
-      .rectangle(0, 0, 276, 224, 0x0f172a, 0.96)
-      .setStrokeStyle(2, 0xef4444, 0.95);
+      .rectangle(cx, cy, 294, 286, 0x0f172a, 0.96)
+      .setStrokeStyle(3, colorBorde, 0.98)
+      .setScrollFactor(0)
+      .setDepth(201);
 
     const titulo = this.add
-      .text(0, -72, 'FIN DE PARTIDA', {
+      .text(cx, cy - 104, victoria ? '¡VICTORIA!' : 'FIN DE PARTIDA', {
         fontFamily: 'monospace',
-        fontSize: '20px',
+        fontSize: '21px',
         fontStyle: 'bold',
-        color: '#f87171',
+        color: victoria ? '#4ade80' : '#f87171',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(202);
 
     const subtitulo = this.add
-      .text(0, -44, 'Los bugs han tumbado producción', {
-        fontFamily: 'monospace',
-        fontSize: '11px',
-        color: '#94a3b8',
-      })
-      .setOrigin(0.5);
+      .text(
+        cx,
+        cy - 76,
+        victoria
+          ? '¡Producción a salvo! Balero derrotado'
+          : 'Las incidencias han tumbado producción',
+        {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          color: '#94a3b8',
+        }
+      )
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(202);
 
     const resumen = this.add
       .text(
-        0,
-        -4,
-        `Tiempo: ${this.textoTiempo.text}\nBugs resueltos: ${this.enemigosEliminados}`,
+        cx,
+        cy - 26,
+        `Personaje: ${this.personajeActual.nombre} (Nv. ${this.nivel})\nTiempo: ${this.textoTiempo.text}\nIncidencias resueltas: ${this.enemigosEliminados}`,
         {
           fontFamily: 'monospace',
-          fontSize: '13px',
+          fontSize: '12px',
           color: '#f8fafc',
           align: 'center',
           lineSpacing: 6,
         }
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(202);
 
-    const botonFondo = this.add
-      .rectangle(0, 66, 188, 44, 0x0284c7, 1)
-      .setStrokeStyle(2, 0x7dd3fc, 1)
+    const botonReintentar = this.add
+      .rectangle(cx, cy + 48, 214, 42, 0x16a34a, 1)
+      .setStrokeStyle(2, 0x86efac, 1)
+      .setScrollFactor(0)
+      .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
-    const botonTexto = this.add
-      .text(0, 66, 'REINTENTAR', {
+    const textoReintentar = this.add
+      .text(cx, cy + 48, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
         fontFamily: 'monospace',
-        fontSize: '15px',
+        fontSize: '14px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(205);
 
-    botonFondo.on('pointerover', () => botonFondo.setFillStyle(0x0369a1, 1));
-    botonFondo.on('pointerout', () => botonFondo.setFillStyle(0x0284c7, 1));
-    botonFondo.on('pointerdown', () => {
-      botonFondo.setFillStyle(0x38bdf8, 1);
+    botonReintentar.on('pointerover', () => botonReintentar.setFillStyle(0x15803d, 1));
+    botonReintentar.on('pointerout', () => botonReintentar.setFillStyle(0x16a34a, 1));
+    botonReintentar.on('pointerdown', () => {
+      botonReintentar.setFillStyle(0x22c55e, 1);
       this.reiniciarPartida();
     });
 
-    this.capaFinPartida = this.add
-      .container(ancho / 2, alto / 2, [
-        tarjeta,
-        titulo,
-        subtitulo,
-        resumen,
-        botonFondo,
-        botonTexto,
-      ])
+    const botonPersonajes = this.add
+      .rectangle(cx, cy + 102, 214, 38, 0x1e293b, 1)
+      .setStrokeStyle(2, 0x64748b, 1)
       .setScrollFactor(0)
-      .setDepth(201);
+      .setDepth(204)
+      .setInteractive({ useHandCursor: true });
 
-    // Atajos de teclado por evento en PC para reiniciar sin perder pulsaciones rápidas
+    const textoPersonajes = this.add
+      .text(cx, cy + 102, 'CAMBIAR PERSONAJE', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#e2e8f0',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(205);
+
+    botonPersonajes.on('pointerover', () => botonPersonajes.setFillStyle(0x334155, 1));
+    botonPersonajes.on('pointerout', () => botonPersonajes.setFillStyle(0x1e293b, 1));
+    botonPersonajes.on('pointerdown', () => {
+      botonPersonajes.setFillStyle(0x475569, 1);
+      this.irASeleccion();
+    });
+
+    this.elementosFinPartida = [
+      { objeto: tarjeta, offsetY: 0 },
+      { objeto: titulo, offsetY: -104 },
+      { objeto: subtitulo, offsetY: -76 },
+      { objeto: resumen, offsetY: -26 },
+      { objeto: botonReintentar, offsetY: 48 },
+      { objeto: textoReintentar, offsetY: 48 },
+      { objeto: botonPersonajes, offsetY: 102 },
+      { objeto: textoPersonajes, offsetY: 102 },
+    ];
+
     if (this.input.keyboard) {
       this.input.keyboard.once('keydown-SPACE', this.reiniciarPartida, this);
       this.input.keyboard.once('keydown-ENTER', this.reiniciarPartida, this);
@@ -848,13 +1868,25 @@ export class EscenaJuego extends Phaser.Scene {
 
   private reiniciarPartida(): void {
     if (!this.partidaTerminada) return;
-    this.scene.restart();
+    this.scene.restart({ personajeId: this.personajeActual.id });
+  }
+
+  private irASeleccion(): void {
+    if (!this.partidaTerminada) return;
+    this.scene.start('EscenaSeleccion', { personajeId: this.personajeActual.id });
   }
 
   private alCerrarEscena(): void {
     this.scale.off('resize', this.alRedimensionar, this);
     this.input.keyboard?.off('keydown-SPACE', this.reiniciarPartida, this);
     this.input.keyboard?.off('keydown-ENTER', this.reiniciarPartida, this);
+    if (this.atajosMejora) {
+      this.input.keyboard?.off('keydown', this.atajosMejora);
+      this.atajosMejora = undefined;
+    }
+    this.sistemaArmas?.destruir();
     this.joystick?.destruir();
+    for (const g of this.gemasXP) g.sprite.destroy();
+    this.gemasXP = [];
   }
 }

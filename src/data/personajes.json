@@ -1,22 +1,280 @@
 [
   {
+    "id": "ruben",
+    "nombre": "Rubén",
+    "inicial": "R",
+    "sprite": "ruben.png",
+    "color": "#38bdf8",
+    "colorSecundario": "#0284c7",
+    "vida": 100,
+    "velocidad": 95,
+    "posicionInicio": { "x": 675, "y": 258 },
+    "arma": {
+      "nombre": "Pala de pádel",
+      "tipo": "rebote",
+      "dano": 12,
+      "recarga_s": 0.9,
+      "velocidadProyectil": 320,
+      "alcance": 285
+    },
+    "especialNivel5": {
+      "nombre": "Remate",
+      "efecto": "La pala rebota 3 veces más"
+    },
+    "frases": [
+      "Esto es brutal",
+      "Canela pura",
+      "Todo bien",
+      "Berdiblanco dias"
+    ]
+  },
+  {
+    "id": "mike",
+    "nombre": "Mike",
+    "inicial": "M",
+    "sprite": "mike.png",
+    "color": "#60a5fa",
+    "colorSecundario": "#2563eb",
+    "vida": 120,
+    "velocidad": 80,
+    "posicionInicio": { "x": 895, "y": 258 },
+    "arma": {
+      "nombre": "Consultas SQL Server",
+      "tipo": "area",
+      "dano": 9,
+      "recarga_s": 1.4,
+      "velocidadProyectil": 0,
+      "alcance": 108
+    },
+    "especialNivel5": {
+      "nombre": "Índice agrupado",
+      "efecto": "Área un 40% mayor"
+    },
+    "frases": [
+      "¿Eso qué es?",
+      "En 2015 César dijo que era así"
+    ]
+  },
+  {
     "id": "juan",
     "nombre": "Juan",
     "inicial": "J",
-    "color": "#38bdf8",
-    "colorSecundario": "#0284c7",
+    "sprite": "juan.png",
+    "color": "#f59e0b",
+    "colorSecundario": "#d97706",
+    "vida": 100,
+    "velocidad": 95,
+    "posicionInicio": { "x": 400, "y": 720 },
     "arma": {
       "nombre": "Montaditos",
       "tipo": "disparo",
-      "dano": 15,
-      "cadenciaMs": 460,
-      "velocidadProyectil": 320,
-      "alcance": 280,
-      "tamanoProyectil": 12
+      "dano": 10,
+      "recarga_s": 0.6,
+      "velocidadProyectil": 340,
+      "alcance": 295
+    },
+    "especialNivel5": {
+      "nombre": "Tapa extra",
+      "efecto": "Dispara 2 montaditos en abanico"
     },
     "frases": [
       "Buenos días, compañero",
       "Me voy al Rocío"
+    ]
+  },
+  {
+    "id": "eduardo",
+    "nombre": "Eduardo",
+    "inicial": "E",
+    "sprite": "eduardo.png",
+    "color": "#22c55e",
+    "colorSecundario": "#16a34a",
+    "vida": 90,
+    "velocidad": 120,
+    "posicionInicio": { "x": 595, "y": 720 },
+    "arma": {
+      "nombre": "Sprint",
+      "tipo": "rastro",
+      "dano": 8,
+      "recarga_s": 0.3,
+      "velocidadProyectil": 0,
+      "alcance": 44
+    },
+    "especialNivel5": {
+      "nombre": "La última",
+      "efecto": "5 s de velocidad doble cada 20 s"
+    },
+    "frases": [
+      "El pueblo es muy chico"
+    ]
+  },
+  {
+    "id": "enrique",
+    "nombre": "Enrique",
+    "inicial": "E",
+    "sprite": "enrique.png",
+    "color": "#84cc16",
+    "colorSecundario": "#65a30d",
+    "vida": 110,
+    "velocidad": 85,
+    "posicionInicio": { "x": 205, "y": 996 },
+    "arma": {
+      "nombre": "Aceitunas de Dos Hermanas",
+      "tipo": "orbita",
+      "dano": 8,
+      "recarga_s": 0.5,
+      "velocidadProyectil": 0,
+      "alcance": 74
+    },
+    "especialNivel5": {
+      "nombre": "Denominación de origen",
+      "efecto": "2 aceitunas más en órbita"
+    },
+    "frases": [
+      "En Dos Hermanas se inventaron los buñuelos de bacalao",
+      "¡La mayor exportadora de aceitunas!",
+      "Era un cabroncete"
+    ]
+  },
+  {
+    "id": "vicky",
+    "nombre": "Vicky",
+    "inicial": "V",
+    "sprite": "vicky.png",
+    "color": "#f43f5e",
+    "colorSecundario": "#be123c",
+    "vida": 100,
+    "velocidad": 95,
+    "posicionInicio": { "x": 400, "y": 996 },
+    "arma": {
+      "nombre": "Espumillón",
+      "tipo": "orbita",
+      "dano": 9,
+      "recarga_s": 0.5,
+      "velocidadProyectil": 0,
+      "alcance": 76
+    },
+    "especialNivel5": {
+      "nombre": "Ya es Navidad",
+      "efecto": "Cada 25 s ralentiza a todos 4 s"
+    },
+    "frases": [
+      "¡Ya es Navidad!",
+      "Odio a Dani Urgente",
+      "Hay señor Jesus",
+      "Balero me ha dicho esto ¿es verdad?"
+    ]
+  },
+  {
+    "id": "juanlu",
+    "nombre": "Juanlu",
+    "inicial": "J",
+    "sprite": "juanlu.png",
+    "color": "#a855f7",
+    "colorSecundario": "#7e22ce",
+    "vida": 100,
+    "velocidad": 90,
+    "posicionInicio": { "x": 595, "y": 996 },
+    "arma": {
+      "nombre": "Robot de automatización",
+      "tipo": "apoyo",
+      "dano": 11,
+      "recarga_s": 0.7,
+      "velocidadProyectil": 340,
+      "alcance": 285
+    },
+    "especialNivel5": {
+      "nombre": "Segundo agente",
+      "efecto": "Aparece otro robot de apoyo"
+    },
+    "frases": [
+      "Ayer fue día de Blanco",
+      "Odio a Álex Cruzado",
+      "Un asturiano con habre...",
+      "Trae kikos"
+    ]
+  },
+  {
+    "id": "pablo",
+    "nombre": "Pablo",
+    "inicial": "P",
+    "sprite": "pablo.png",
+    "color": "#ef4444",
+    "colorSecundario": "#b91c1c",
+    "vida": 100,
+    "velocidad": 100,
+    "posicionInicio": { "x": 790, "y": 996 },
+    "arma": {
+      "nombre": "Balón",
+      "tipo": "rebote",
+      "dano": 13,
+      "recarga_s": 1.0,
+      "velocidadProyectil": 330,
+      "alcance": 285
+    },
+    "especialNivel5": {
+      "nombre": "Está to loco",
+      "efecto": "Cada 20 s confunde a los cercanos 3 s"
+    },
+    "frases": [
+      "Este está to loco",
+      "El pobre está malito"
+    ]
+  },
+  {
+    "id": "oliver",
+    "nombre": "Oliver",
+    "inicial": "O",
+    "sprite": "oliver.png",
+    "color": "#fb7185",
+    "colorSecundario": "#9f1239",
+    "vida": 100,
+    "velocidad": 85,
+    "posicionInicio": { "x": 1455, "y": 585 },
+    "arma": {
+      "nombre": "Diagramas de Gantt",
+      "tipo": "disparo",
+      "dano": 14,
+      "recarga_s": 0.9,
+      "velocidadProyectil": 330,
+      "alcance": 300
+    },
+    "especialNivel5": {
+      "nombre": "Hito cumplido",
+      "efecto": "Los disparos atraviesan enemigos"
+    },
+    "frases": [
+      "El Gantt",
+      "¿Está el Gantt?",
+      "Actualizar el Gantt"
+    ]
+  },
+  {
+    "id": "cesar",
+    "nombre": "César",
+    "inicial": "C",
+    "sprite": "cesar.png",
+    "color": "#94a3b8",
+    "colorSecundario": "#475569",
+    "vida": 130,
+    "velocidad": 75,
+    "posicionInicio": { "x": 1645, "y": 998 },
+    "arma": {
+      "nombre": "Vapper",
+      "tipo": "area_aleatoria",
+      "dano": 15,
+      "recarga_s": 1.1,
+      "velocidadProyectil": 0,
+      "alcance": 155
+    },
+    "especialNivel5": {
+      "nombre": "Vende humos",
+      "efecto": "Nube que despista a los enemigos 3 s cada 20 s"
+    },
+    "frases": [
+      "Porque yo lo digo",
+      "Es como las líneas paralelas que se juntan",
+      "Soy el amado lider"
     ]
   }
 ]

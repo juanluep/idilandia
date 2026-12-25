@@ -6,28 +6,160 @@
   "mundo": {
     "ancho": 1920,
     "alto": 1080,
-    "tamanoCuadricula": 64
+    "tamanoCuadricula": 64,
+    "escalaVelocidadMapa": 1.6
   },
   "jugador": {
-    "velocidadBase": 150,
-    "vidaMaximaBase": 100,
-    "invulnerabilidadMs": 650,
-    "radioColision": 12
+    "invulnerabilidadMs": 450,
+    "radioColision": 14,
+    "altoSpritePantalla": 96,
+    "duracionAvisoControlMs": 4000
+  },
+  "bocadillos": {
+    "retrasoInicialMs": 1100,
+    "intervaloMinMs": 10500,
+    "intervaloMaxMs": 15000,
+    "duracionBaseMs": 3200
   },
   "joystick": {
     "radioExterior": 44,
     "radioInterior": 18,
     "zonaMuerta": 6
   },
-  "oleadaInicial": {
-    "intervaloAparicionMs": 1250,
-    "intervaloMinimoMs": 360,
-    "reduccionPorMinutoMs": 320,
-    "maxEnemigosActivos": 50,
-    "margenFueraDeVista": 38
+  "progresion": {
+    "xpBase": 5,
+    "xpIncrementoNivel": 4,
+    "opcionesPorNivel": 3,
+    "radioRecogida": 52,
+    "nivelEspecial": 5
+  },
+  "oleadas": [
+    {
+      "desde_s": 0,
+      "cada_s": 0.95,
+      "cantidad": 1,
+      "tipos": ["bug"]
+    },
+    {
+      "desde_s": 14,
+      "cada_s": 0.85,
+      "cantidad": 2,
+      "tipos": ["bug"]
+    },
+    {
+      "desde_s": 28,
+      "cada_s": 0.78,
+      "cantidad": 2,
+      "tipos": ["bug", "correo"]
+    },
+    {
+      "desde_s": 60,
+      "cada_s": 0.74,
+      "cantidad": 2,
+      "tipos": ["bug", "correo", "ticket"]
+    },
+    {
+      "desde_s": 105,
+      "cada_s": 0.64,
+      "cantidad": 2,
+      "tipos": ["bug", "correo", "ticket", "cron_caido"]
+    },
+    {
+      "desde_s": 155,
+      "cada_s": 0.56,
+      "cantidad": 3,
+      "tipos": ["correo", "ticket", "cron_caido"]
+    }
+  ],
+  "maxEnemigosEnPantalla": 80,
+  "margenFueraDeVista": 48,
+  "excelGiganteEnS": [120, 180],
+  "jefeFinal": {
+    "id": "balero",
+    "nombre": "Balero",
+    "titulo": "La Gran Actualización",
+    "sprite": "balero.png",
+    "aparece_s": 210,
+    "vida": 2400,
+    "velocidad": 44,
+    "dano": 22,
+    "altoSpritePantalla": 136,
+    "frasesEntrada": [
+      "Balero arregla",
+      "Esto no es culpa mía"
+    ],
+    "ataques": [
+      {
+        "frase": "¡Entro a cuchillo y lo arreglo!",
+        "tipo": "embestida",
+        "cada_s": 8
+      },
+      {
+        "frase": "Se nos olvidó una actualización",
+        "tipo": "invoca_10_bugs",
+        "al_vida_pct": [66, 33]
+      },
+      {
+        "frase": "Como soy tan buen programador, me cuesta explicarlo",
+        "tipo": "confunde_controles_2s",
+        "cada_s": 25
+      }
+    ]
+  },
+  "secundarios": {
+    "dani_urgente": {
+      "sprite": "dani_urgente.png",
+      "aparece_s": 100,
+      "vida": 200,
+      "lanza_tickets_cada_s": 3
+    },
+    "alex_cruzado": {
+      "sprite": "alex_cruzado.png",
+      "aparece_s": 160,
+      "vida": 220,
+      "reduce_dano_pct": 30,
+      "radio": 120
+    },
+    "don_javier": {
+      "sprite": "don_javier.png",
+      "probabilidad_por_partida": 0.3,
+      "aparece_s": 175,
+      "vida": 400,
+      "dano": 30,
+      "velocidad": 30
+    },
+    "quino": {
+      "sprite": "quino.png",
+      "aparece_s": [80, 170],
+      "cura": 35
+    }
+  },
+  "gantt": {
+    "duracion_tarea_s": 40,
+    "relojes_por_tarea": 6,
+    "reloj_cada_s": 4,
+    "premio": "una mejora gratis",
+    "castigo": "barra roja e interrupción de un jefe"
+  },
+  "interrupcionesJefes": {
+    "primera_s": 50,
+    "cada_s": 45,
+    "tarea_urgente": "tocar un punto marcado en la oficina",
+    "limite_s": 8,
+    "castigo_dano": 15
+  },
+  "actualizaciones": {
+    "en_s": [60, 120, 180],
+    "duracion_s": 20
+  },
+  "elefante": {
+    "sprite": "elefante.png",
+    "escala_inicial": 0.5,
+    "escala_final": 1.2,
+    "opacidad": 0.45
   },
   "feedback": {
-    "duracionGolpeEnemigoMs": 110,
+    "duracionGolpeEnemigoMs": 105,
     "empujeGolpe": 85,
     "duracionSacudidaCamaraMs": 140,
     "intensidadSacudida": 0.009

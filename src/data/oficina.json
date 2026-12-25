@@ -1,0 +1,37 @@
+{
+  "ancho": 1920,
+  "alto": 1080,
+  "imagenFondo": "mapa/oficina.jpeg",
+  "colisiones": [
+    { "id": "pared_superior_sala", "x": 0, "y": 0, "ancho": 1300, "alto": 164 },
+    { "id": "pared_izquierda", "x": 0, "y": 0, "ancho": 28, "alto": 1080 },
+    { "id": "pared_derecha", "x": 1892, "y": 0, "ancho": 28, "alto": 1080 },
+    { "id": "pared_inferior", "x": 0, "y": 1052, "ancho": 1920, "alto": 28 },
+
+    { "id": "bano_no_accesible", "x": 1300, "y": 0, "ancho": 620, "alto": 316 },
+
+    { "id": "armarios", "x": 392, "y": 156, "ancho": 662, "alto": 56 },
+    { "id": "rack", "x": 1080, "y": 156, "ancho": 80, "alto": 70 },
+    { "id": "papelera_fuente", "x": 1182, "y": 156, "ancho": 102, "alto": 68 },
+
+    { "id": "cocina", "x": 28, "y": 184, "ancho": 80, "alto": 354 },
+    { "id": "mesa_comedor", "x": 196, "y": 284, "ancho": 160, "alto": 210 },
+
+    { "id": "mesas_trabajo_arriba", "x": 576, "y": 300, "ancho": 416, "alto": 196 },
+    { "id": "mesas_trabajo_abajo", "x": 114, "y": 766, "ancho": 772, "alto": 186 },
+    { "id": "arbol_navidad", "x": 1196, "y": 926, "ancho": 94, "alto": 114 },
+
+    { "id": "pared_divisoria_arriba_oliver", "x": 1300, "y": 316, "ancho": 26, "alto": 212 },
+    { "id": "pared_divisoria_entre_puertas", "x": 1300, "y": 670, "ancho": 26, "alto": 122 },
+    { "id": "pared_divisoria_abajo_cesar", "x": 1300, "y": 896, "ancho": 26, "alto": 184 },
+
+    { "id": "pared_fondo_oliver", "x": 1326, "y": 316, "ancho": 566, "alto": 144 },
+    { "id": "libreria_oliver", "x": 1776, "y": 368, "ancho": 112, "alto": 142 },
+    { "id": "mesa_oliver_vertical", "x": 1564, "y": 462, "ancho": 100, "alto": 230 },
+    { "id": "mesa_oliver_horizontal", "x": 1664, "y": 596, "ancho": 228, "alto": 96 },
+
+    { "id": "pared_entre_despachos", "x": 1326, "y": 690, "ancho": 566, "alto": 100 },
+    { "id": "mesa_cesar_vertical", "x": 1368, "y": 858, "ancho": 102, "alto": 194 },
+    { "id": "mesa_cesar_horizontal", "x": 1470, "y": 852, "ancho": 326, "alto": 88 }
+  ]
+}
