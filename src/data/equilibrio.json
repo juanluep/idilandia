@@ -1,0 +1,35 @@
+{
+  "pantalla": {
+    "anchoLogico": 360,
+    "altoMinimo": 640
+  },
+  "mundo": {
+    "ancho": 1920,
+    "alto": 1080,
+    "tamanoCuadricula": 64
+  },
+  "jugador": {
+    "velocidadBase": 150,
+    "vidaMaximaBase": 100,
+    "invulnerabilidadMs": 650,
+    "radioColision": 12
+  },
+  "joystick": {
+    "radioExterior": 44,
+    "radioInterior": 18,
+    "zonaMuerta": 6
+  },
+  "oleadaInicial": {
+    "intervaloAparicionMs": 1250,
+    "intervaloMinimoMs": 360,
+    "reduccionPorMinutoMs": 320,
+    "maxEnemigosActivos": 50,
+    "margenFueraDeVista": 38
+  },
+  "feedback": {
+    "duracionGolpeEnemigoMs": 110,
+    "empujeGolpe": 85,
+    "duracionSacudidaCamaraMs": 140,
+    "intensidadSacudida": 0.009
+  }
+}

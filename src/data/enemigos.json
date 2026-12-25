@@ -1,0 +1,12 @@
+[
+  {
+    "id": "bug",
+    "nombre": "Bug",
+    "vida": 30,
+    "velocidad": 76,
+    "danoContacto": 12,
+    "radioColision": 11,
+    "color": "#ef4444",
+    "colorDetalle": "#fca5a5"
+  }
+]

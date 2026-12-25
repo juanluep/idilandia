@@ -1,0 +1,22 @@
+[
+  {
+    "id": "juan",
+    "nombre": "Juan",
+    "inicial": "J",
+    "color": "#38bdf8",
+    "colorSecundario": "#0284c7",
+    "arma": {
+      "nombre": "Montaditos",
+      "tipo": "disparo",
+      "dano": 15,
+      "cadenciaMs": 460,
+      "velocidadProyectil": 320,
+      "alcance": 280,
+      "tamanoProyectil": 12
+    },
+    "frases": [
+      "Buenos días, compañero",
+      "Me voy al Rocío"
+    ]
+  }
+]

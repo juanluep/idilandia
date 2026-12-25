@@ -1,0 +1,54 @@
+import './style.css';
+import Phaser from 'phaser';
+import datosEquilibrioRaw from './data/equilibrio.json';
+import type { DatosEquilibrio } from './tipos';
+import { EscenaJuego } from './escenas/EscenaJuego';
+import { calcularDimensionesLogicas } from './utils/pantalla';
+
+const equilibrio = datosEquilibrioRaw as DatosEquilibrio;
+const { anchoLogico, altoMinimo } = equilibrio.pantalla;
+
+const dimensionesIniciales = calcularDimensionesLogicas(anchoLogico, altoMinimo);
+
+const configuracion: Phaser.Types.Core.GameConfig = {
+  type: Phaser.AUTO,
+  parent: 'juego',
+  width: dimensionesIniciales.ancho,
+  height: dimensionesIniciales.alto,
+  backgroundColor: '#0f172a',
+  pixelArt: true,
+  antialias: false,
+  roundPixels: true,
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  physics: {
+    default: 'arcade',
+    arcade: {
+      debug: false,
+    },
+  },
+  input: {
+    activePointers: 3,
+  },
+  scene: [EscenaJuego],
+};
+
+const juego = new Phaser.Game(configuracion);
+
+// Recalcula el alto lógico cuando cambia el tamaño del navegador o la orientación del móvil
+const actualizarTamanoJuego = (): void => {
+  const nuevas = calcularDimensionesLogicas(anchoLogico, altoMinimo);
+  if (juego.scale.width !== nuevas.ancho || juego.scale.height !== nuevas.alto) {
+    // En modo FIT debe usarse setGameSize para actualizar la resolución lógica manteniendo el escalado
+    juego.scale.setGameSize(nuevas.ancho, nuevas.alto);
+  }
+  juego.scale.refresh();
+};
+
+window.addEventListener('resize', actualizarTamanoJuego);
+window.addEventListener('orientationchange', () => {
+  window.setTimeout(actualizarTamanoJuego, 120);
+});
+window.visualViewport?.addEventListener('resize', actualizarTamanoJuego);
