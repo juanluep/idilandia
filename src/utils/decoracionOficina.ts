@@ -290,95 +290,83 @@ function crearTexturasDecoracion(escena: Phaser.Scene): void {
 
 /**
  * Dibuja en pixelart la fachada real de la oficina para la pantalla de inicio:
- * edificio bajo de paneles cuadrados negros, blancos y grises, tres ventanas
- * luminosas y aparatos de aire acondicionado en el tejado.
+ * edificio bajo de una sola planta con paneles cuadrados negros, blancos y grises,
+ * dos ventanas laterales, puerta de entrada en medio, suelo subiendo justo bajo
+ * las ventanas y aparatos de aire acondicionado en el tejado.
  */
 export function crearTexturaFachadaOficina(escena: Phaser.Scene): void {
   const clave = 'fachada_oficina';
   if (escena.textures.exists(clave)) return;
 
   const w = 360;
-  const h = 230;
+  const h = 196;
   const tex = escena.textures.createCanvas(clave, w, h);
   if (!tex) return;
   const ctx = tex.getContext();
   ctx.imageSmoothingEnabled = false;
 
-  // Cielo invernal en franjas pixeladas (arriba transparente para fundirse con la escena)
   ctx.clearRect(0, 0, w, h);
 
-  // Acera y asfalto inferior
-  ctx.fillStyle = '#334155';
-  ctx.fillRect(0, 198, w, 12);
-  ctx.fillStyle = '#475569';
-  ctx.fillRect(0, 196, w, 3);
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(0, 210, w, 20);
-  // Líneas de aparcamiento / acera
-  ctx.fillStyle = '#64748b';
-  for (let x = 10; x < w; x += 36) {
-    ctx.fillRect(x, 201, 2, 8);
-  }
-
-  // Aparatos de aire acondicionado en el tejado (3 unidades industriales con ventilador y tubería)
-  const airesX = [56, 152, 258];
-  for (const ax of airesX) {
-    // Soportes metálicos
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(ax + 4, 48, 4, 8);
-    ctx.fillRect(ax + 34, 48, 4, 8);
-    // Carcasa del aparato
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(ax, 22, 42, 28);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(ax + 2, 24, 38, 24);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(ax + 2, 42, 38, 6);
-    // Rejilla circular del ventilador
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(ax + 6, 28, 16, 16);
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(ax + 8, 30, 12, 12);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(ax + 13, 30, 2, 12);
-    ctx.fillRect(ax + 8, 35, 12, 2);
-    // Rejillas laterales y LED verde
-    ctx.fillStyle = '#64748b';
-    for (let ry = 29; ry <= 39; ry += 3) {
-      ctx.fillRect(ax + 26, ry, 10, 1);
-    }
-    ctx.fillStyle = '#22c55e';
-    ctx.fillRect(ax + 34, 26, 2, 2);
-  }
-
-  // Cornisa metálica oscura del edificio bajo
+  // Dimensiones del edificio bajo de UNA sola planta (3 filas de paneles de 27x27 = 81 px + cornisa)
   const bx = 18;
   const bw = 324;
-  const by = 54;
-  const bh = 144;
+  const by = 64;
+  const tamPanel = 27;
+  const filasPaneles = 3;
+  const altoEdificio = 6 + filasPaneles * tamPanel; // 87 px
+  const ySuelo = by + altoEdificio; // 151 px (el suelo sube justo por debajo de las ventanas)
 
+  // Aparatos de aire acondicionado en el tejado (3 unidades bajas sobre la cornisa)
+  const airesX = [56, 159, 262];
+  for (const ax of airesX) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ax + 5, by - 8, 4, 6);
+    ctx.fillRect(ax + 33, by - 8, 4, 6);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ax, by - 32, 42, 26);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(ax + 2, by - 30, 38, 22);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ax + 2, by - 14, 38, 6);
+
+    // Rejilla del ventilador
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ax + 6, by - 26, 14, 14);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(ax + 8, by - 24, 10, 10);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ax + 12, by - 24, 2, 10);
+    ctx.fillRect(ax + 8, by - 20, 10, 2);
+
+    ctx.fillStyle = '#64748b';
+    for (let ry = by - 25; ry <= by - 15; ry += 3) {
+      ctx.fillRect(ax + 25, ry, 11, 1);
+    }
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(ax + 34, by - 28, 2, 2);
+  }
+
+  // Contorno y cornisa del edificio de una planta
   ctx.fillStyle = '#020617';
-  ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 4);
+  ctx.fillRect(bx - 4, by - 4, bw + 8, altoEdificio + 6);
   ctx.fillStyle = '#334155';
   ctx.fillRect(bx - 2, by - 2, bw + 4, 8);
 
-  // Mosaico de paneles cuadrados negros, blancos y grises (12 columnas x 5 filas de 27x27 px)
-  const tamPanel = 27;
+  // Mosaico de paneles cuadrados negros, blancos y grises (12 columnas x 3 filas)
   const patron: string[][] = [
     ['G', 'B', 'W', 'G', 'N', 'W', 'G', 'B', 'W', 'G', 'N', 'G'],
     ['W', 'N', 'G', 'W', 'G', 'B', 'W', 'N', 'G', 'W', 'G', 'W'],
     ['G', 'W', 'N', 'G', 'W', 'G', 'N', 'W', 'G', 'B', 'W', 'N'],
-    ['N', 'G', 'W', 'N', 'G', 'W', 'G', 'N', 'W', 'G', 'N', 'G'],
-    ['G', 'N', 'G', 'W', 'N', 'G', 'W', 'G', 'N', 'W', 'G', 'N'],
   ];
   const coloresPanel: Record<string, { base: string; luz: string; sombra: string }> = {
-    N: { base: '#1e293b', luz: '#334155', sombra: '#0f172a' }, // Panel negro/grafito
-    B: { base: '#334155', luz: '#475569', sombra: '#1e293b' }, // Gris oscuro
-    G: { base: '#94a3b8', luz: '#cbd5e1', sombra: '#64748b' }, // Panel gris medio
-    W: { base: '#e2e8f0', luz: '#f8fafc', sombra: '#cbd5e1' }, // Panel blanco
+    N: { base: '#1e293b', luz: '#334155', sombra: '#0f172a' },
+    B: { base: '#334155', luz: '#475569', sombra: '#1e293b' },
+    G: { base: '#94a3b8', luz: '#cbd5e1', sombra: '#64748b' },
+    W: { base: '#e2e8f0', luz: '#f8fafc', sombra: '#cbd5e1' },
   };
 
-  for (let fila = 0; fila < 5; fila++) {
+  for (let fila = 0; fila < filasPaneles; fila++) {
     for (let col = 0; col < 12; col++) {
       const px = bx + col * tamPanel;
       const py = by + 6 + fila * tamPanel;
@@ -394,77 +382,105 @@ export function crearTexturaFachadaOficina(escena: Phaser.Scene): void {
     }
   }
 
-  // Tres grandes ventanas con marco gris oscuro y luz interior cálida navideña
-  const ventanasX = [42, 138, 234];
+  // Dos ventanas (izquierda y derecha), con el borde inferior justo un poco por encima del suelo
+  const ventanasX = [42, 224];
+  const vw = 94;
+  const vh = 48;
+  const vy = ySuelo - vh - 14; // Solo 14 px de zócalo entre la ventana y el suelo
+
   for (let i = 0; i < ventanasX.length; i++) {
     const vx = ventanasX[i];
-    const vy = 94;
-    const vw = 82;
-    const vh = 54;
 
-    // Marco gris oscuro
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(vx - 2, vy - 2, vw + 4, vh + 4);
     ctx.fillStyle = '#334155';
     ctx.fillRect(vx, vy, vw, vh);
 
-    // Cristal cálido iluminado desde dentro
+    // Luz interior cálida navideña
     ctx.fillStyle = '#fde68a';
     ctx.fillRect(vx + 4, vy + 4, vw - 8, vh - 8);
     ctx.fillStyle = '#fcd34d';
-    ctx.fillRect(vx + 4, vy + 28, vw - 8, vh - 32);
+    ctx.fillRect(vx + 4, vy + 24, vw - 8, vh - 28);
 
-    // Siluetas sutiles dentro de las oficinas (monitores / árbol de Navidad en la 3ª ventana)
+    // Siluetas de mesas/monitores dentro
     ctx.fillStyle = '#92400e';
-    ctx.fillRect(vx + 10, vy + 36, 18, 12);
-    ctx.fillRect(vx + 46, vy + 36, 20, 12);
-    if (i === 2) {
-      // Silueta del arbolito de Navidad en la tercera ventana
+    ctx.fillRect(vx + 10, vy + 32, 20, 10);
+    ctx.fillRect(vx + 54, vy + 32, 22, 10);
+
+    // Arbolito de Navidad en la ventana derecha
+    if (i === 1) {
       ctx.fillStyle = '#15803d';
-      ctx.fillRect(vx + 56, vy + 22, 14, 24);
-      ctx.fillRect(vx + 59, vy + 16, 8, 8);
+      ctx.fillRect(vx + 68, vy + 20, 14, 22);
+      ctx.fillRect(vx + 71, vy + 14, 8, 8);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(vx + 62, vy + 13, 2, 3);
+      ctx.fillRect(vx + 74, vy + 11, 2, 3);
       ctx.fillStyle = '#ef4444';
-      ctx.fillRect(vx + 60, vy + 24, 2, 2);
-      ctx.fillRect(vx + 65, vy + 30, 2, 2);
+      ctx.fillRect(vx + 72, vy + 22, 2, 2);
+      ctx.fillRect(vx + 77, vy + 28, 2, 2);
     }
 
-    // Luces navideñas en el borde superior de cada ventana
+    // Luces navideñas arriba del cristal
     const colsLuz = ['#ef4444', '#22c55e', '#38bdf8', '#facc15'];
     for (let lx = vx + 8; lx < vx + vw - 10; lx += 10) {
       ctx.fillStyle = colsLuz[((lx - vx) / 10 + i) % colsLuz.length];
       ctx.fillRect(lx, vy + 7, 3, 3);
     }
 
-    // Parteluz central del cristal y reflejo diagonal
+    // Parteluz central y reflejos
     ctx.fillStyle = '#334155';
     ctx.fillRect(vx + Math.floor(vw / 2) - 1, vy + 3, 3, vh - 6);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillRect(vx + 8, vy + 10, 6, 24);
-    ctx.fillRect(vx + 48, vy + 10, 6, 24);
+    ctx.fillRect(vx + 8, vy + 10, 6, 20);
+    ctx.fillRect(vx + 54, vy + 10, 6, 20);
   }
 
-  // Puerta acristalada de entrada abajo a la izquierda + placa I+D+i
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(46, 158, 34, 40);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(49, 161, 28, 34);
-  ctx.fillStyle = '#bae6fd';
-  ctx.fillRect(52, 164, 6, 24);
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(62, 161, 2, 34);
+  // Puerta de entrada en el centro (llegando hasta el suelo)
+  const pw = 44;
+  const ph = 58;
+  const pxPuerta = Math.round((w - pw) / 2);
+  const pyPuerta = ySuelo - ph;
 
-  // Rótulo "I+D+i" sobre la entrada central
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(142, 66, 76, 18);
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(144, 68, 72, 14);
+  ctx.fillRect(pxPuerta - 2, pyPuerta - 2, pw + 4, ph + 2);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(pxPuerta, pyPuerta, pw, ph);
   ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 10px monospace';
+  ctx.fillRect(pxPuerta + 4, pyPuerta + 4, pw - 8, ph - 6);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(pxPuerta + 7, pyPuerta + 8, 7, ph - 16);
+  ctx.fillRect(pxPuerta + 25, pyPuerta + 8, 7, ph - 16);
+  // Separación de doble hoja y tiradores
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(pxPuerta + Math.floor(pw / 2) - 1, pyPuerta + 3, 2, ph - 3);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(pxPuerta + Math.floor(pw / 2) - 4, pyPuerta + 30, 2, 8);
+  ctx.fillRect(pxPuerta + Math.floor(pw / 2) + 2, pyPuerta + 30, 2, 8);
+
+  // Pequeña placa "I+D+i" centrada justo encima de la puerta
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(pxPuerta - 6, by + 9, pw + 12, 14);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(pxPuerta - 4, by + 11, pw + 8, 10);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 9px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('I+D+i · LAB', 180, 75);
+  ctx.fillText('I+D+i', Math.round(w / 2), by + 16);
+
+  // Suelo/acera subiendo bien cerca por debajo de las ventanas y extendiéndose hacia abajo
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(0, ySuelo, w, 4);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, ySuelo + 4, w, 14);
+  ctx.fillStyle = '#334155';
+  for (let x = 12; x < w; x += 36) {
+    ctx.fillRect(x, ySuelo + 4, 2, 14);
+  }
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, ySuelo + 18, w, h - (ySuelo + 18));
+  // Escalón/entrada frente a la puerta central
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(pxPuerta - 6, ySuelo + 1, pw + 12, 5);
 
   tex.refresh();
 }

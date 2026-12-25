@@ -76,7 +76,7 @@ export class EscenaInicio extends Phaser.Scene {
       .setDepth(11);
 
     this.textoEtiqueta = this.add
-      .text(0, 0, 'Edición Navidad · InNube Solutions', {
+      .text(0, 0, 'Edición Navidad · Departamento I+D+i', {
         fontFamily: 'monospace',
         fontSize: '9px',
         color: '#cbd5e1',
