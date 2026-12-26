@@ -6,6 +6,7 @@ export interface ProgresoLocal {
   victorias: number;
   partidasJugadas: number;
   ultimoPersonajeId: string;
+  ocultarIntro: boolean;
   victoriasPorPersonaje: Record<string, number>;
 }
 
@@ -17,6 +18,7 @@ const PROGRESO_DEFECTO: ProgresoLocal = {
   victorias: 0,
   partidasJugadas: 0,
   ultimoPersonajeId: 'ruben',
+  ocultarIntro: false,
   victoriasPorPersonaje: {},
 };
 
@@ -34,6 +36,7 @@ export function cargarProgreso(): ProgresoLocal {
         typeof parsed.ultimoPersonajeId === 'string' && parsed.ultimoPersonajeId
           ? parsed.ultimoPersonajeId
           : 'ruben',
+      ocultarIntro: Boolean(parsed.ocultarIntro),
       victoriasPorPersonaje:
         parsed.victoriasPorPersonaje && typeof parsed.victoriasPorPersonaje === 'object'
           ? { ...parsed.victoriasPorPersonaje }
@@ -47,6 +50,12 @@ export function cargarProgreso(): ProgresoLocal {
 export function guardarUltimoPersonaje(personajeId: string): void {
   const actual = cargarProgreso();
   actual.ultimoPersonajeId = personajeId;
+  guardarProgreso(actual);
+}
+
+export function guardarOcultarIntro(ocultar: boolean): void {
+  const actual = cargarProgreso();
+  actual.ocultarIntro = ocultar;
   guardarProgreso(actual);
 }
 

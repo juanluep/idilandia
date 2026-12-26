@@ -35,15 +35,28 @@ export class EscenaInicio extends Phaser.Scene {
 
   private btnSilencio!: Phaser.GameObjects.Rectangle;
   private txtSilencio!: Phaser.GameObjects.Text;
+  private btnVerIntro!: Phaser.GameObjects.Rectangle;
+  private txtVerIntro!: Phaser.GameObjects.Text;
 
   private textoPie!: Phaser.GameObjects.Text;
   private faseAnim = 0;
+  private saltarChequeoIntro = false;
 
   constructor() {
     super('EscenaInicio');
   }
 
+  public init(datos?: { saltarChequeoIntro?: boolean }): void {
+    this.saltarChequeoIntro = Boolean(datos?.saltarChequeoIntro);
+  }
+
   public create(): void {
+    // Al abrir el juego, reproducir primero la cinemática de presentación salvo que el usuario la desactivara
+    if (!this.saltarChequeoIntro && !cargarProgreso().ocultarIntro) {
+      this.scene.start('EscenaIntro');
+      return;
+    }
+
     crearTexturaFachadaOficina(this);
 
     this.cielo = this.add.graphics().setDepth(0);
@@ -83,6 +96,27 @@ export class EscenaInicio extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(11);
+
+    // Botón ver vídeo de intro arriba izquierda
+    this.btnVerIntro = this.add
+      .rectangle(0, 0, 74, 28, 0x0f172a, 0.9)
+      .setStrokeStyle(2, 0x38bdf8, 0.9)
+      .setDepth(20)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtVerIntro = this.add
+      .text(0, 0, '▶ INTRO', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#7dd3fc',
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
+
+    this.btnVerIntro.on('pointerdown', () => {
+      this.scene.start('EscenaIntro');
+    });
 
     // Botón silencio arriba derecha
     this.btnSilencio = this.add
@@ -221,7 +255,10 @@ export class EscenaInicio extends Phaser.Scene {
     const yTop = margenes.arriba + 14;
     const yBottom = alto - margenes.abajo - 16;
 
-    // Botón silencio arriba derecha
+    // Botón ver intro arriba izquierda y silencio arriba derecha
+    this.btnVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
+    this.txtVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
+
     this.btnSilencio.setPosition(ancho - margenes.derecha - 24, yTop + 16);
     this.txtSilencio.setPosition(ancho - margenes.derecha - 24, yTop + 16);
 
@@ -284,7 +321,10 @@ export class EscenaInicio extends Phaser.Scene {
   }
 
   private irASeleccion(): void {
-    this.scene.start('EscenaIntro');
+    const progreso = cargarProgreso();
+    this.scene.start('EscenaSeleccion', {
+      personajeId: progreso.ultimoPersonajeId,
+    });
   }
 
   private alRedimensionar(gameSize: Phaser.Structs.Size): void {

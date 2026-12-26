@@ -113,6 +113,15 @@ class GestorSonido {
     this.tono(420, 0.11, 'square', 0.055, 360, 0.11);
   }
 
+  public tic(): void {
+    this.tono(240, 0.05, 'triangle', 0.04, 190);
+  }
+
+  public explosion(): void {
+    this.tono(150, 0.28, 'sawtooth', 0.09, 36, 0);
+    this.tono(95, 0.34, 'square', 0.075, 28, 0.04);
+  }
+
   public victoria(): void {
     const notas = [523, 659, 784, 1046];
     notas.forEach((f, i) => this.tono(f, 0.14, 'square', 0.06, undefined, i * 0.1));
