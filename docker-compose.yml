@@ -1,0 +1,10 @@
+services:
+  la-actualizacion:
+    build: .
+    container_name: la-actualizacion
+    restart: unless-stopped
+    ports:
+      - "${PUERTO_WEB:-8080}:80"
+    environment:
+      BASIC_AUTH_USER: "${BASIC_AUTH_USER:-idilandia}"
+      BASIC_AUTH_PASS: "${BASIC_AUTH_PASS:-actualizacion2026}"

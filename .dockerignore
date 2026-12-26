@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.DS_Store
+assets/originales
+PROMPT_La_Actualizacion.md
+DESPLIEGUE.md
+docker-compose.yml

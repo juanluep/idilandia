@@ -8,7 +8,8 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "procesar-sprites": "node scripts/procesar-sprites.mjs"
+    "procesar-sprites": "node scripts/procesar-sprites.mjs",
+    "generar-iconos-pwa": "node scripts/generar-iconos-pwa.mjs"
   },
   "dependencies": {
     "phaser": "^4.3.0"

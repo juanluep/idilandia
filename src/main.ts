@@ -57,3 +57,10 @@ window.addEventListener('orientationchange', () => {
   window.setTimeout(actualizarTamanoJuego, 120);
 });
 window.visualViewport?.addEventListener('resize', actualizarTamanoJuego);
+
+// Registrar Service Worker de la PWA únicamente en producción (evita interferir con Vite HMR)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
