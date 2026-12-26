@@ -2,38 +2,64 @@
 
 El proyecto genera una **aplicación web estática (PWA)** servida con **nginx**, bloqueada frente a buscadores (`noindex`, `noimageindex`, `robots.txt`) y protegida con **usuario y contraseña** (HTTP Basic Auth).
 
-## 1. Arrancar con Docker Compose (recomendado)
+---
 
-1. Crea tu fichero `.env` a partir de la plantilla (no se sube a git):
+## Opción 1: Desplegar en otro servidor con `docker compose` (compilando allí)
+
+1. Copia o clona el repositorio en el servidor destino.
+2. Crea tu fichero `.env` (no se sube a git) con las credenciales definitivas:
    ```bash
    cp .env.example .env
+   nano .env
    ```
-2. Edita `.env` y define tu usuario y contraseña (`BASIC_AUTH_USER` y `BASIC_AUTH_PASS`) y el puerto (`PUERTO_WEB`, por defecto `8080`).
+   Variables disponibles en `.env`:
+   ```env
+   PUERTO_WEB=8080
+   BASIC_AUTH_USER=idilandia
+   BASIC_AUTH_PASS=TuClaveSeguraAqui
+   ```
 3. Construye y levanta el contenedor:
    ```bash
    docker compose up -d --build
    ```
-4. Abre `http://<tu-servidor>:8080/` (o tu dominio con HTTPS delante, por ejemplo Caddy, Traefik o Nginx Proxy Manager).
+4. Comprueba que está sano (`healthy`):
+   ```bash
+   docker compose ps
+   ```
 
-## 2. Arrancar directamente con `docker run`
+---
 
-```bash
-docker build -t la-actualizacion .
-docker run -d --name la-actualizacion \
-  -p 8080:80 \
-  -e BASIC_AUTH_USER=idilandia \
-  -e BASIC_AUTH_PASS=TuClaveSecreta \
-  la-actualizacion
-```
+## Opción 2: Exportar la imagen desde este Mac (`arm64`) a un servidor Linux (`amd64` / x86_64) sin llevar el código
 
-## 3. Instalación en el móvil (PWA)
+Si el servidor destino es un PC/VPS/NAS `x86_64` (`linux/amd64`) y prefieres no compilar allí:
 
-> Para que los navegadores móviles permitan instalar la PWA en la pantalla de inicio, sirve el contenedor detrás de **HTTPS** (por ejemplo Caddy, Cloudflare Tunnel o Nginx Proxy Manager). En red local para pruebas también funciona directamente en el navegador.
+1. **En este Mac**, compila la imagen para `linux/amd64` y guárdala en un `.tar`:
+   ```bash
+   docker buildx build --platform linux/amd64 -t la-actualizacion:latest --output type=docker,dest=la-actualizacion-amd64.tar .
+   ```
+   *(Si el servidor destino es Raspberry Pi / ARM64, cambia `linux/amd64` por `linux/arm64`.)*
+2. **Copia al servidor destino** solo estos 3 archivos:
+   - `la-actualizacion-amd64.tar`
+   - `docker-compose.yml`
+   - `.env` (con tu `BASIC_AUTH_USER`, `BASIC_AUTH_PASS` y `PUERTO_WEB`)
+3. **En el servidor destino**, importa la imagen y arranca con `docker compose`:
+   ```bash
+   docker load -i la-actualizacion-amd64.tar
+   docker compose up -d --no-build
+   ```
 
-- **Android (Chrome):** abre la URL, introduce usuario y contraseña, pulsa el menú `⋮` y elige **«Instalar aplicación»** o **«Añadir a pantalla de inicio»**.
-- **iPhone (Safari):** abre la URL, introduce usuario y contraseña, pulsa el botón **Compartir** (`□↑`) y elige **«Añadir a pantalla de inicio»**.
+---
 
-## 4. Privacidad y seguridad incluidas
+## Opción 3: Despliegue detrás de HTTPS / Proxy inverso (recomendado para instalar la PWA)
+
+> Para que Android Chrome e iPhone Safari permitan **«Instalar aplicación / Añadir a pantalla de inicio»**, la URL pública debe servirse por **HTTPS** (por ejemplo con Caddy, Traefik, Nginx Proxy Manager o Cloudflare Tunnel apuntando al puerto `PUERTO_WEB` del contenedor).
+
+- **Android (Chrome):** abre la URL HTTPS, introduce usuario y contraseña, pulsa `⋮` → **«Instalar aplicación»**.
+- **iPhone (Safari):** abre la URL HTTPS, introduce usuario y contraseña, pulsa **Compartir** (`□↑`) → **«Añadir a pantalla de inicio»**.
+
+---
+
+## Privacidad y seguridad incluidas
 
 - **Autenticación HTTP Basic** en todas las rutas del juego, scripts e imágenes de compañeros.
 - **Triple bloqueo anti-indexación:**
