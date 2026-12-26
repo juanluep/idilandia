@@ -184,85 +184,6 @@ async function procesarSprite(rutaEntrada, rutaSalida) {
   return { ancho: anchoEscalado, alto: ALTO_OBJETIVO };
 }
 
-/**
- * Ajusta Oficina.jpeg para que refleje los puestos reales del departamento:
- * - Mesas de arriba: 2 puestos por lado (en lugar de 3).
- * - Mesas de abajo: 4 puestos por lado (en lugar de 6), dejando amplio paso
- *   por ambos extremos y detrás de las mesas sin que estorbe el árbol de Navidad.
- * Rellena el suelo liberado clonando baldosas reales alineadas a la cuadrícula.
- */
-async function prepararOficina(rutaOrigen, rutaDestino) {
-  const { data, info } = await sharp(rutaOrigen).raw().toBuffer({ resolveWithObject: true });
-  const W = info.width;
-  const H = info.height;
-  const C = info.channels;
-  const salida = Buffer.from(data);
-
-  // Rellena un rectángulo con una fila 100 % limpia de baldosas del pasillo central (y=429..480)
-  // conservando la fase exacta de las juntas horizontales y verticales de la oficina.
-  const PASO_Y_BALDOSA = 51.6;
-  const Y_MUESTRA_BASE = 429; // Fila completamente libre de sillas y puertas (y=429..480)
-  const rellenarSuelo = (rx, ry, rw, rh) => {
-    for (let dy = 0; dy < rh; dy++) {
-      const yDest = ry + dy;
-      if (yDest < 0 || yDest >= H) continue;
-      let fase = (yDest - Y_MUESTRA_BASE) % PASO_Y_BALDOSA;
-      if (fase < 0) fase += PASO_Y_BALDOSA;
-      const ySrc = Math.min(480, Math.max(429, Math.round(Y_MUESTRA_BASE + fase)));
-
-      for (let dx = 0; dx < rw; dx++) {
-        const xDest = rx + dx;
-        if (xDest < 0 || xDest >= W) continue;
-        // Evitar la zona de la puerta izquierda si x < 82 desplazando una baldosa (+50px)
-        const xSrc = xDest < 82 ? xDest + 50 : xDest;
-        const offDest = (yDest * W + xDest) * C;
-        const offSrc = (ySrc * W + xSrc) * C;
-        for (let k = 0; k < C; k++) {
-          salida[offDest + k] = data[offSrc + k];
-        }
-      }
-    }
-  };
-
-  // Copia un bloque rectangular de la imagen original a la de salida
-  const copiarBloque = (sx, sy, sw, sh, dx, dy) => {
-    for (let y = 0; y < sh; y++) {
-      const ySrc = sy + y;
-      const yDest = dy + y;
-      if (ySrc < 0 || ySrc >= H || yDest < 0 || yDest >= H) continue;
-      for (let x = 0; x < sw; x++) {
-        const xSrc = sx + x;
-        const xDest = dx + x;
-        if (xSrc < 0 || xSrc >= W || xDest < 0 || xDest >= W) continue;
-        const offSrc = (ySrc * W + xSrc) * C;
-        const offDest = (yDest * W + xDest) * C;
-        for (let k = 0; k < C; k++) {
-          salida[offDest + k] = data[offSrc + k];
-        }
-      }
-    }
-  };
-
-  // 1. Mesas de arriba (original x=352..788, y=178..388): limpiar suelo y colocar 2 puestos por lado
-  rellenarSuelo(348, 176, 444, 214);
-  // Mitad izquierda (puesto 1 + lazo central rojo) y mitad derecha (puesto 3) -> 2 puestos por lado (291 px)
-  // Desplazado +50 px (+1 baldosa exacta) para alinear las juntas del suelo
-  copiarBloque(353, 178, 157, 210, 403, 178);
-  copiarBloque(653, 178, 134, 210, 560, 178);
-
-  // 2. Mesas de abajo (original x=28..826, y=506..720): limpiar suelo y colocar 4 puestos por lado
-  rellenarSuelo(28, 504, 800, 218);
-  // Izquierda: puestos 1 y 2 (con primer lazo rojo) desplazados +50 px (+1 baldosa exacta -> x=79)
-  // Derecha: puestos 5 y 6 (con segundo lazo rojo) desplazados -199 px (-4 baldosas exactas -> x=344)
-  // Ancho total = 541 px (x=79..620): paso amplio a izquierda, derecha y detrás de las mesas
-  copiarBloque(29, 506, 265, 214, 79, 506);
-  copiarBloque(543, 506, 276, 214, 344, 506);
-
-  await sharp(salida, { raw: { width: W, height: H, channels: C } })
-    .jpeg({ quality: 94 })
-    .toFile(rutaDestino);
-}
-
 async function main() {
   await fs.mkdir(DIR_SALIDA_SPRITES, { recursive: true });
   await fs.mkdir(DIR_SALIDA_MAPA, { recursive: true });
@@ -278,8 +199,9 @@ async function main() {
     const id = normalizarId(archivo);
 
     if (id === 'oficina') {
-      await prepararOficina(rutaOrigen, path.join(DIR_SALIDA_MAPA, 'oficina.jpeg'));
-      console.log(`Mapa ajustado (2 arriba / 4 abajo): ${archivo} -> public/mapa/oficina.jpeg`);
+      // Copiar el plano real Oficina.jpeg tal cual (ya trae los puestos y distribución reales)
+      await fs.copyFile(rutaOrigen, path.join(DIR_SALIDA_MAPA, 'oficina.jpeg'));
+      console.log(`Mapa copiado tal cual: ${archivo} -> public/mapa/oficina.jpeg`);
       continue;
     }
 

@@ -17,8 +17,8 @@
     { "id": "cocina", "x": 28, "y": 184, "ancho": 80, "alto": 354 },
     { "id": "mesa_comedor", "x": 196, "y": 284, "ancho": 160, "alto": 210 },
 
-    { "id": "mesas_trabajo_arriba", "x": 576, "y": 300, "ancho": 416, "alto": 196 },
-    { "id": "mesas_trabajo_abajo", "x": 114, "y": 766, "ancho": 772, "alto": 186 },
+    { "id": "mesas_trabajo_arriba", "x": 582, "y": 306, "ancho": 502, "alto": 192 },
+    { "id": "mesas_trabajo_abajo", "x": 170, "y": 774, "ancho": 892, "alto": 186 },
     { "id": "arbol_navidad", "x": 1196, "y": 926, "ancho": 94, "alto": 114 },
 
     { "id": "pared_divisoria_arriba_oliver", "x": 1300, "y": 316, "ancho": 26, "alto": 212 },

@@ -49,15 +49,12 @@ export function colocarDecoracionOficina(escena: Phaser.Scene): void {
   // Pizarra blanca con garabatos ilegibles en la pared superior izquierda (entre luces y armarios)
   escena.add.image(236, 98, 'decor_pizarra').setOrigin(0.5, 0.5).setDepth(3);
 
-  // Cafetera roja en la encimera de la cocina
-  escena.add.image(66, 362, 'decor_cafetera_roja').setOrigin(0.5, 0.5).setDepth(3);
-
-  // Perchero con sombrero y chalecos reflectantes amarillos junto a la puerta de entrada
+  // Perchero con sombrero y chaleco reflectante amarillo junto a la puerta de entrada
   escena.add.image(132, 558, 'decor_perchero_sombrero').setOrigin(0.5, 0.9).setDepth(4);
   escena.add.image(176, 552, 'decor_chaleco').setOrigin(0.5, 0.9).setDepth(4);
 
   // Camión de juguete sobre una mesa de trabajo superior
-  escena.add.image(706, 394, 'decor_camion_juguete').setOrigin(0.5, 0.5).setDepth(4);
+  escena.add.image(764, 398, 'decor_camion_juguete').setOrigin(0.5, 0.5).setDepth(4);
 
   // Reno navideño en la pared/puerta del baño
   escena.add.image(1313, 250, 'decor_reno').setOrigin(0.5, 0.5).setDepth(4);

@@ -8,7 +8,7 @@
     "colorSecundario": "#0284c7",
     "vida": 100,
     "velocidad": 95,
-    "posicionInicio": { "x": 675, "y": 258 },
+    "posicionInicio": { "x": 705, "y": 258 },
     "arma": {
       "nombre": "Pala de pádel",
       "tipo": "rebote",
@@ -37,7 +37,7 @@
     "colorSecundario": "#2563eb",
     "vida": 120,
     "velocidad": 80,
-    "posicionInicio": { "x": 895, "y": 258 },
+    "posicionInicio": { "x": 955, "y": 258 },
     "arma": {
       "nombre": "Consultas SQL Server",
       "tipo": "area",
@@ -64,7 +64,7 @@
     "colorSecundario": "#d97706",
     "vida": 100,
     "velocidad": 95,
-    "posicionInicio": { "x": 400, "y": 720 },
+    "posicionInicio": { "x": 505, "y": 724 },
     "arma": {
       "nombre": "Montaditos",
       "tipo": "disparo",
@@ -91,7 +91,7 @@
     "colorSecundario": "#16a34a",
     "vida": 90,
     "velocidad": 120,
-    "posicionInicio": { "x": 595, "y": 720 },
+    "posicionInicio": { "x": 730, "y": 724 },
     "arma": {
       "nombre": "Sprint",
       "tipo": "rastro",
@@ -117,7 +117,7 @@
     "colorSecundario": "#65a30d",
     "vida": 110,
     "velocidad": 85,
-    "posicionInicio": { "x": 205, "y": 996 },
+    "posicionInicio": { "x": 280, "y": 1002 },
     "arma": {
       "nombre": "Aceitunas de Dos Hermanas",
       "tipo": "orbita",
@@ -145,7 +145,7 @@
     "colorSecundario": "#be123c",
     "vida": 100,
     "velocidad": 95,
-    "posicionInicio": { "x": 400, "y": 996 },
+    "posicionInicio": { "x": 505, "y": 1002 },
     "arma": {
       "nombre": "Espumillón",
       "tipo": "orbita",
@@ -174,7 +174,7 @@
     "colorSecundario": "#7e22ce",
     "vida": 100,
     "velocidad": 90,
-    "posicionInicio": { "x": 595, "y": 996 },
+    "posicionInicio": { "x": 730, "y": 1002 },
     "arma": {
       "nombre": "Robot de automatización",
       "tipo": "apoyo",
@@ -203,7 +203,7 @@
     "colorSecundario": "#b91c1c",
     "vida": 100,
     "velocidad": 100,
-    "posicionInicio": { "x": 790, "y": 996 },
+    "posicionInicio": { "x": 955, "y": 1002 },
     "arma": {
       "nombre": "Balón",
       "tipo": "rebote",
