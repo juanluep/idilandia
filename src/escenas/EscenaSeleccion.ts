@@ -176,9 +176,7 @@ export class EscenaSeleccion extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(15);
 
-    this.btnVolverInicio.on('pointerdown', () =>
-      this.scene.start('EscenaInicio', { saltarChequeoIntro: true })
-    );
+    this.btnVolverInicio.on('pointerdown', () => this.scene.start('EscenaInicio'));
 
     this.btnSilencio = this.add
       .rectangle(0, 0, 30, 30, 0x1e293b, 0.95)

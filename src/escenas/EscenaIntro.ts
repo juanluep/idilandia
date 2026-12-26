@@ -87,6 +87,7 @@ export class EscenaIntro extends Phaser.Scene {
   private estadoGlobalMs = 0;
   private terminando = false;
   private ocultarEnFuturo = false;
+  private destinoFinal: 'EscenaSeleccion' | 'EscenaInicio' = 'EscenaSeleccion';
 
   // Capas de interfaz fija (scrollFactor 0, nivel superior)
   private veloAmbiente!: Phaser.GameObjects.Rectangle;
@@ -107,6 +108,10 @@ export class EscenaIntro extends Phaser.Scene {
 
   constructor() {
     super('EscenaIntro');
+  }
+
+  public init(datos?: { destino?: 'EscenaSeleccion' | 'EscenaInicio' }): void {
+    this.destinoFinal = datos?.destino ?? 'EscenaSeleccion';
   }
 
   public preload(): void {
@@ -656,7 +661,14 @@ export class EscenaIntro extends Phaser.Scene {
   private salirAlInicio(): void {
     if (this.terminando) return;
     this.terminando = true;
-    this.scene.start('EscenaInicio', { saltarChequeoIntro: true });
+    if (this.destinoFinal === 'EscenaInicio') {
+      this.scene.start('EscenaInicio');
+      return;
+    }
+    const progreso = cargarProgreso();
+    this.scene.start('EscenaSeleccion', {
+      personajeId: progreso.ultimoPersonajeId,
+    });
   }
 
   private alRedimensionar(gameSize: Phaser.Structs.Size): void {

@@ -2664,9 +2664,7 @@ export class EscenaJuego extends Phaser.Scene {
       .setDepth(205);
 
     botonInicio.on('pointerdown', () => {
-      if (this.partidaTerminada) {
-        this.scene.start('EscenaInicio', { saltarChequeoIntro: true });
-      }
+      if (this.partidaTerminada) this.scene.start('EscenaInicio');
     });
 
     this.elementosFinPartida.push(

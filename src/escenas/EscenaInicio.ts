@@ -40,23 +40,12 @@ export class EscenaInicio extends Phaser.Scene {
 
   private textoPie!: Phaser.GameObjects.Text;
   private faseAnim = 0;
-  private saltarChequeoIntro = false;
 
   constructor() {
     super('EscenaInicio');
   }
 
-  public init(datos?: { saltarChequeoIntro?: boolean }): void {
-    this.saltarChequeoIntro = Boolean(datos?.saltarChequeoIntro);
-  }
-
   public create(): void {
-    // Al abrir el juego, reproducir primero la cinemática de presentación salvo que el usuario la desactivara
-    if (!this.saltarChequeoIntro && !cargarProgreso().ocultarIntro) {
-      this.scene.start('EscenaIntro');
-      return;
-    }
-
     crearTexturaFachadaOficina(this);
 
     this.cielo = this.add.graphics().setDepth(0);
@@ -115,7 +104,7 @@ export class EscenaInicio extends Phaser.Scene {
       .setDepth(21);
 
     this.btnVerIntro.on('pointerdown', () => {
-      this.scene.start('EscenaIntro');
+      this.scene.start('EscenaIntro', { destino: 'EscenaInicio' });
     });
 
     // Botón silencio arriba derecha
@@ -322,6 +311,10 @@ export class EscenaInicio extends Phaser.Scene {
 
   private irASeleccion(): void {
     const progreso = cargarProgreso();
+    if (!progreso.ocultarIntro) {
+      this.scene.start('EscenaIntro', { destino: 'EscenaSeleccion' });
+      return;
+    }
     this.scene.start('EscenaSeleccion', {
       personajeId: progreso.ultimoPersonajeId,
     });
