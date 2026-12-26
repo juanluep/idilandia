@@ -1,5 +1,5 @@
-// Service Worker de «La Actualización» para instalación PWA y caché rápida offline.
-const CACHE_ACTUAL = 'la-actualizacion-v1';
+// Service Worker de «La Actualización» optimizado para actualizaciones frecuentes y respaldo offline.
+const CACHE_ACTUAL = 'la-actualizacion-v2';
 
 const RECURSOS_BASE = [
   './',
@@ -9,24 +9,6 @@ const RECURSOS_BASE = [
   './iconos/icon-512.png',
   './iconos/icon-maskable-512.png',
   './iconos/apple-touch-icon.png',
-  './mapa/oficina.jpeg',
-  './sprites/ruben.png',
-  './sprites/mike.png',
-  './sprites/juan.png',
-  './sprites/eduardo.png',
-  './sprites/enrique.png',
-  './sprites/vicky.png',
-  './sprites/juanlu.png',
-  './sprites/juanlu_robot.png',
-  './sprites/pablo.png',
-  './sprites/oliver.png',
-  './sprites/cesar.png',
-  './sprites/quino.png',
-  './sprites/balero.png',
-  './sprites/dani_urgente.png',
-  './sprites/alex_cruzado.png',
-  './sprites/don_javier.png',
-  './sprites/elefante.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -59,36 +41,34 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navegación HTML: red primero para recoger actualizaciones nuevas, con respaldo offline
-  if (req.mode === 'navigate') {
+  // Bundles versionados con hash de Vite (/assets/*): inmutables -> caché primero
+  if (url.pathname.includes('/assets/')) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copia = res.clone();
-            caches.open(CACHE_ACTUAL).then((c) => c.put('./index.html', copia));
-          }
-          return res;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-
-  // Recursos estáticos (JS, CSS, sprites, mapa): caché primero con actualización en segundo plano
-  event.respondWith(
-    caches.match(req).then((enCache) => {
-      const peticionRed = fetch(req)
-        .then((res) => {
+      caches.match(req).then((enCache) => {
+        if (enCache) return enCache;
+        return fetch(req).then((res) => {
           if (res.ok) {
             const copia = res.clone();
             caches.open(CACHE_ACTUAL).then((c) => c.put(req, copia));
           }
           return res;
-        })
-        .catch(() => enCache);
+        });
+      })
+    );
+    return;
+  }
 
-      return enCache || peticionRed;
-    })
+  // HTML, sprites, mapa y manifiesto: red primero (recibe cambios al instante) con respaldo offline
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copia = res.clone();
+          const clave = req.mode === 'navigate' ? './index.html' : req;
+          caches.open(CACHE_ACTUAL).then((c) => c.put(clave, copia));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req.mode === 'navigate' ? './index.html' : req))
   );
 });
