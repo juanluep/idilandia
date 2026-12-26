@@ -38,6 +38,8 @@ export class EscenaInicio extends Phaser.Scene {
   private panelConfig!: PanelConfiguracion;
   private btnVerIntro!: Phaser.GameObjects.Rectangle;
   private txtVerIntro!: Phaser.GameObjects.Text;
+  private btnCatalogo!: Phaser.GameObjects.Rectangle;
+  private txtCatalogo!: Phaser.GameObjects.Text;
 
   private textoPie!: Phaser.GameObjects.Text;
   private faseAnim = 0;
@@ -106,6 +108,28 @@ export class EscenaInicio extends Phaser.Scene {
 
     this.btnVerIntro.on('pointerdown', () => {
       this.scene.start('EscenaIntro', { destino: 'EscenaInicio' });
+    });
+
+    // Botón Catálogo de personajes arriba centro
+    this.btnCatalogo = this.add
+      .rectangle(0, 0, 118, 28, 0x0f172a, 0.92)
+      .setStrokeStyle(2, 0xfde047, 0.95)
+      .setDepth(20)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtCatalogo = this.add
+      .text(0, 0, '📖 CATÁLOGO', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
+
+    this.btnCatalogo.on('pointerdown', () => {
+      if (this.panelConfig.estaAbierto()) return;
+      this.scene.start('EscenaCatalogo');
     });
 
     // Botón configuración arriba derecha (música 8-bit, efectos e intro)
@@ -181,6 +205,7 @@ export class EscenaInicio extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', this.irASeleccion, this);
     this.input.keyboard?.on('keydown-SPACE', this.irASeleccion, this);
+    this.input.keyboard?.on('keydown-C', this.irACatalogo, this);
 
     this.scale.on('resize', this.alRedimensionar, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.alCerrarEscena, this);
@@ -247,9 +272,12 @@ export class EscenaInicio extends Phaser.Scene {
     const yTop = margenes.arriba + 14;
     const yBottom = alto - margenes.abajo - 16;
 
-    // Botón ver intro arriba izquierda y configuración arriba derecha
+    // Botón ver intro arriba izquierda, catálogo centro y configuración arriba derecha
     this.btnVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
     this.txtVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
+
+    this.btnCatalogo.setPosition(centroX + 8, yTop + 16);
+    this.txtCatalogo.setPosition(centroX + 8, yTop + 16);
 
     this.btnConfig.setPosition(ancho - margenes.derecha - 24, yTop + 16);
     this.txtConfig.setPosition(ancho - margenes.derecha - 24, yTop + 16);
@@ -313,6 +341,11 @@ export class EscenaInicio extends Phaser.Scene {
     }
   }
 
+  private irACatalogo(): void {
+    if (this.panelConfig.estaAbierto()) return;
+    this.scene.start('EscenaCatalogo');
+  }
+
   private irASeleccion(): void {
     if (this.panelConfig.estaAbierto()) return;
     const progreso = cargarProgreso();
@@ -335,5 +368,6 @@ export class EscenaInicio extends Phaser.Scene {
     this.scale.off('resize', this.alRedimensionar, this);
     this.input.keyboard?.off('keydown-ENTER', this.irASeleccion, this);
     this.input.keyboard?.off('keydown-SPACE', this.irASeleccion, this);
+    this.input.keyboard?.off('keydown-C', this.irACatalogo, this);
   }
 }

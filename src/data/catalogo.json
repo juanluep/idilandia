@@ -1,0 +1,219 @@
+{
+  "buenos": {
+    "ruben": {
+      "rol": "JUGABLE · REBOTE",
+      "descripcion": "Campeón oficioso de pádel de I+D+i. Su pala rebota por toda la oficina resolviendo incidencias antes del café."
+    },
+    "mike": {
+      "rol": "JUGABLE · ÁREA SQL",
+      "descripcion": "Guardián de la memoria histórica del departamento y de SQL Server. Si una query tarda más de 2 ms, tiembla la sala."
+    },
+    "juan": {
+      "rol": "JUGABLE · DISPARO",
+      "descripcion": "Dispara montaditos con precisión quirúrgica sin perder la calma ni los viernes a las 14:55 rumbo al Rocío."
+    },
+    "eduardo": {
+      "rol": "JUGABLE · VELOCISTA",
+      "descripcion": "El más rápido de la oficina. Deja un rastro imparable mientras recuerda a todo el mundo que el pueblo es muy chico."
+    },
+    "enrique": {
+      "rol": "JUGABLE · ÓRBITA",
+      "descripcion": "Orgulloso embajador de Dos Hermanas. Protege su puesto rodeado de aceitunas en órbita con denominación de origen."
+    },
+    "vicky": {
+      "rol": "JUGABLE · ÓRBITA",
+      "descripcion": "Espíritu navideño desde octubre. Envuelve la oficina en espumillón letal mientras lidia con Dani Urgente y Balero."
+    },
+    "juanlu": {
+      "rol": "JUGABLE · APOYO IA",
+      "descripcion": "Automatiza hasta los problemas del viernes con su fiel robot de apoyo. Siempre preparado para un día de Blanco."
+    },
+    "pablo": {
+      "rol": "JUGABLE · REBOTE",
+      "descripcion": "Control total del balón entre mesas y despachos. Capaz de dejar confundidos a los enemigos con un solo regate."
+    },
+    "oliver": {
+      "rol": "JUGABLE · PROYECTOS",
+      "descripcion": "Maestro supremo del cronograma. Sus diagramas de Gantt atraviesan bugs, correos y cualquier excusa de entrega."
+    },
+    "cesar": {
+      "rol": "JUGABLE · AMADO LÍDER",
+      "descripcion": "El más resistente del departamento. Sus nubes de vapper envuelven la oficina y despistan hasta a las líneas paralelas."
+    },
+    "quino": {
+      "nombre": "Quino",
+      "rol": "ALIADO · CURANDERO",
+      "color": "#22c55e",
+      "descripcion": "El ángel de la guarda de I+D+i. Aparece en los momentos críticos con su taza humeante para devolver fuerzas al equipo.",
+      "frases": [
+        "¡Ánimo equipo, que ya es viernes!",
+        "Toma un respiro y seguimos",
+        "Uy... qué mala pinta tiene InNube",
+        "¡Venga, que lo sacamos!"
+      ]
+    }
+  },
+  "malos": [
+    {
+      "id": "balero",
+      "nombre": "Balero",
+      "rol": "JEFE FINAL · LA GRAN ACTUALIZACIÓN",
+      "sprite": "sprite_balero",
+      "color": "#ef4444",
+      "descripcion": "Llega a los 3:30 dispuesto a arreglar producción a cuchillo. Nadie entiende cómo lo hace, pero siempre trae 10 bugs más.",
+      "habilidad": "Embestida, invoca 10 bugs y confunde controles 2 s",
+      "aparicion": "03:30 (Jefe final)",
+      "frases": [
+        "Balero arregla",
+        "Esto no es culpa mía",
+        "¡Entro a cuchillo y lo arreglo!",
+        "Se nos olvidó una actualización",
+        "Como soy tan buen programador, me cuesta explicarlo"
+      ]
+    },
+    {
+      "id": "dani_urgente",
+      "nombre": "Dani Urgente",
+      "rol": "SECUNDARIO · URGENCIAS",
+      "sprite": "sprite_dani_urgente",
+      "color": "#f97316",
+      "descripcion": "Vive rodeado de teléfonos sonando. Todo lo que entra por su puerta es para ayer y viene acompañado de una lluvia de tickets.",
+      "habilidad": "Lanza tickets hacia el jugador cada 3 s",
+      "aparicion": "01:40",
+      "frases": [
+        "¡ESTO ES URGENTE!",
+        "¡Lo necesito para ayer!",
+        "¿Has visto el correo que acabo de mandar?",
+        "Llama al cliente ya mismo"
+      ]
+    },
+    {
+      "id": "alex_cruzado",
+      "nombre": "Álex Cruzado",
+      "rol": "SECUNDARIO · ESCUDO",
+      "sprite": "sprite_alex_cruzado",
+      "color": "#38bdf8",
+      "descripcion": "Con chaleco reflectante y aura azul impenetrable. Protege a todas las incidencias cercanas reduciendo el daño que reciben.",
+      "habilidad": "Aura azul: -30% de daño a enemigos en 120 px",
+      "aparicion": "02:40",
+      "frases": [
+        "¡Esto está blindado!",
+        "Aquí no pasa ni un parche",
+        "Escudo de seguridad activado",
+        "¿Tienes permiso para tocar eso?"
+      ]
+    },
+    {
+      "id": "don_javier",
+      "nombre": "Don Javier",
+      "rol": "ÉLITE · APARICIÓN RARA",
+      "sprite": "sprite_don_javier",
+      "color": "#dc2626",
+      "descripcion": "Impone respeto nada más cruzar la puerta. Lento pero demoledor: un solo choque suyo quita un buen trozo de barra de vida.",
+      "habilidad": "Tanque de élite (30% de probabilidad por partida)",
+      "aparicion": "02:55 (30% prob.)",
+      "frases": [
+        "¿Todo en orden por aquí?",
+        "Esto requiere una reunión urgente",
+        "A ver cómo va ese proyecto",
+        "Mucho ojo con el presupuesto"
+      ]
+    },
+    {
+      "id": "elefante",
+      "nombre": "Elefante Community",
+      "rol": "PRESENCIA · CAPÍTULO 2",
+      "sprite": "sprite_elefante",
+      "color": "#c084fc",
+      "descripcion": "El elefante en la habitación. Crece poco a poco en silencio en mitad de la oficina; nadie lo menciona... de momento.",
+      "habilidad": "No ataca: crece silenciosamente toda la partida",
+      "aparicion": "Desde el inicio",
+      "frases": [
+        "...",
+        "(te observa en silencio)",
+        "Capítulo 2: Community...",
+        "Nadie va a hablar de mí hoy"
+      ]
+    },
+    {
+      "id": "bug",
+      "nombre": "Bug",
+      "rol": "INCIDENCIA COMÚN",
+      "sprite": "enemigo_bug",
+      "color": "#ef4444",
+      "descripcion": "El clásico bicho rojo de cada viernes tras desplegar. Pequeño por separado, una auténtica pesadilla en manada.",
+      "habilidad": "Persigue en enjambre desde el segundo 0",
+      "aparicion": "Desde 00:00",
+      "frases": [
+        "NullReferenceException",
+        "En mi local funcionaba",
+        "Error 500 en producción",
+        "¿Quién tocó esta línea?"
+      ]
+    },
+    {
+      "id": "correo",
+      "nombre": "Correo",
+      "rol": "INCIDENCIA RÁPIDA",
+      "sprite": "enemigo_correo",
+      "color": "#38bdf8",
+      "descripcion": "Sobres con decenas de personas en copia que cruzan la oficina a toda velocidad buscando quitarte el foco.",
+      "habilidad": "El enemigo común más veloz de la sala",
+      "aparicion": "Desde 00:30",
+      "frases": [
+        "RV: RV: RV: URGENTE",
+        "Te pongo en copia por si acaso",
+        "¿Podemos verlo en 5 minutitos?",
+        "Sin asunto (28 adjuntos)"
+      ]
+    },
+    {
+      "id": "ticket",
+      "nombre": "Ticket",
+      "rol": "INCIDENCIA RESISTENTE",
+      "sprite": "enemigo_ticket",
+      "color": "#f59e0b",
+      "descripcion": "Ticket amarillo de soporte con prioridad máxima y cero descripción útil. Aguanta varios golpes antes de cerrarse.",
+      "habilidad": "Más resistente y da el doble de XP",
+      "aparicion": "Desde 01:00",
+      "frases": [
+        "Prioridad: CRÍTICA",
+        "No va nada (sin captura)",
+        "Reabierto por el usuario",
+        "Sigo esperando respuesta"
+      ]
+    },
+    {
+      "id": "cron_caido",
+      "nombre": "Cron caído",
+      "rol": "INCIDENCIA PESADA",
+      "sprite": "enemigo_cron_caido",
+      "color": "#a855f7",
+      "descripcion": "El despertador morado del proceso nocturno que se rompió a las 3 de la mañana y nadie descubrió hasta hoy.",
+      "habilidad": "Alta vida y daño elevado al contacto",
+      "aparicion": "Desde 01:40",
+      "frases": [
+        "03:00 AM · Timeout",
+        "El job nocturno ha muerto",
+        "Cola bloqueada al 100%",
+        "Reintento 999 de 999"
+      ]
+    },
+    {
+      "id": "excel_gigante",
+      "nombre": "Excel gigante",
+      "rol": "MINIJEFES · HOJA CRÍTICA",
+      "sprite": "enemigo_excel_gigante",
+      "color": "#16a34a",
+      "descripcion": "Una hoja de cálculo de 400 MB con macros de 2014 sin guardar. Lenta pero con muchísima vida y gran recompensa de XP.",
+      "habilidad": "Tanque pesado que suelta 10 XP al caer",
+      "aparicion": "02:00 y 03:00",
+      "frases": [
+        "Definitivo_v9_FINAL_OK.xlsx",
+        "¡Excel no responde!",
+        "#¡REF! #¡VALOR! #¡DIV/0!",
+        "Sin guardar desde 2019"
+      ]
+    }
+  ]
+}
