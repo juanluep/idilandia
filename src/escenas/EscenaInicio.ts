@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { crearTexturaFachadaOficina } from '../utils/decoracionOficina';
+import { PanelConfiguracion } from '../utils/panelConfiguracion';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
 import { cargarProgreso, formatearTiempo } from '../utils/progreso';
-import { sonido } from '../utils/sonido';
 
 interface CopoNieve {
   obj: Phaser.GameObjects.Rectangle;
@@ -33,8 +33,9 @@ export class EscenaInicio extends Phaser.Scene {
   private btnJugarZona!: Phaser.GameObjects.Rectangle;
   private btnJugarTexto!: Phaser.GameObjects.Text;
 
-  private btnSilencio!: Phaser.GameObjects.Rectangle;
-  private txtSilencio!: Phaser.GameObjects.Text;
+  private btnConfig!: Phaser.GameObjects.Rectangle;
+  private txtConfig!: Phaser.GameObjects.Text;
+  private panelConfig!: PanelConfiguracion;
   private btnVerIntro!: Phaser.GameObjects.Rectangle;
   private txtVerIntro!: Phaser.GameObjects.Text;
 
@@ -107,24 +108,26 @@ export class EscenaInicio extends Phaser.Scene {
       this.scene.start('EscenaIntro', { destino: 'EscenaInicio' });
     });
 
-    // Botón silencio arriba derecha
-    this.btnSilencio = this.add
+    // Botón configuración arriba derecha (música 8-bit, efectos e intro)
+    this.panelConfig = new PanelConfiguracion(this);
+
+    this.btnConfig = this.add
       .rectangle(0, 0, 32, 32, 0x0f172a, 0.9)
       .setStrokeStyle(2, 0x475569, 1)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
 
-    this.txtSilencio = this.add
-      .text(0, 0, sonido.estaSilenciado() ? '🔇' : '🔊', {
+    this.txtConfig = this.add
+      .text(0, 0, '⚙', {
         fontFamily: 'monospace',
-        fontSize: '13px',
+        fontSize: '15px',
+        color: '#e2e8f0',
       })
       .setOrigin(0.5)
       .setDepth(21);
 
-    this.btnSilencio.on('pointerdown', () => {
-      const mudo = sonido.alternarSilencio();
-      this.txtSilencio.setText(mudo ? '🔇' : '🔊');
+    this.btnConfig.on('pointerdown', () => {
+      this.panelConfig.alternar();
     });
 
     // Tarjeta de mejor marca local
@@ -244,12 +247,13 @@ export class EscenaInicio extends Phaser.Scene {
     const yTop = margenes.arriba + 14;
     const yBottom = alto - margenes.abajo - 16;
 
-    // Botón ver intro arriba izquierda y silencio arriba derecha
+    // Botón ver intro arriba izquierda y configuración arriba derecha
     this.btnVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
     this.txtVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
 
-    this.btnSilencio.setPosition(ancho - margenes.derecha - 24, yTop + 16);
-    this.txtSilencio.setPosition(ancho - margenes.derecha - 24, yTop + 16);
+    this.btnConfig.setPosition(ancho - margenes.derecha - 24, yTop + 16);
+    this.txtConfig.setPosition(ancho - margenes.derecha - 24, yTop + 16);
+    this.panelConfig.actualizarDisposicion(ancho, alto);
 
     // Título principal
     const yTituloPanel = yTop + 44;
@@ -310,6 +314,7 @@ export class EscenaInicio extends Phaser.Scene {
   }
 
   private irASeleccion(): void {
+    if (this.panelConfig.estaAbierto()) return;
     const progreso = cargarProgreso();
     if (!progreso.ocultarIntro) {
       this.scene.start('EscenaIntro', { destino: 'EscenaSeleccion' });
@@ -326,6 +331,7 @@ export class EscenaInicio extends Phaser.Scene {
   }
 
   private alCerrarEscena(): void {
+    this.panelConfig.destruir();
     this.scale.off('resize', this.alRedimensionar, this);
     this.input.keyboard?.off('keydown-ENTER', this.irASeleccion, this);
     this.input.keyboard?.off('keydown-SPACE', this.irASeleccion, this);

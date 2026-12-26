@@ -818,4 +818,147 @@ function crearTexturasFase3(escena: Phaser.Scene): void {
       canvasTex.refresh();
     }
   }
+
+  crearTexturasMuerte(escena);
+}
+
+/**
+ * Tres sprites pixelart aleatorios que aparecen cuando muere un personaje:
+ * 1) La Canina sevillana (esqueleto con guadaña y reloj de arena sobre el orbe).
+ * 2) Lápida clásica con calavera y flor.
+ * 3) Camilla / ambulancia de rescate de I+D+i.
+ */
+export function crearTexturasMuerte(escena: Phaser.Scene): void {
+  // 1. La Canina sevillana — 72x72
+  crearDesdeMatriz(
+    escena,
+    'muerte_canina',
+    [
+      '............kkkkkk......',
+      '..........kkSSSSSSkk....',
+      '.........kSSwwwwwwkMk...',
+      '........kSSk......kMk...',
+      '........kk..kkkkk..kMk..',
+      '...........kwwwwwk.kMk..',
+      '..........kwwkwwkwkkMk..',
+      '..........kwwkwwkwkkMk..',
+      '..........kwwwkwwwkkMk..',
+      '...........kwwwwwk.kMk..',
+      '........kk..kdkdk..kMk..',
+      '.......kggk.kwwwk.kkMk..',
+      '.......kggkkwkwwkwwkMk..',
+      '........kk..kdkdk..kMk..',
+      '...........kwwwwwk.kMk..',
+      '..........kwwk.kwwkkMk..',
+      '.........kbbbbbbbbbkMk..',
+      '........kbbGbbbbbGbbk...',
+      '.......kbbbbGGbGGbbbbk..',
+      '.......kbbbbbbGbbbbbbk..',
+      '......kkGGGGGGGGGGGGkk..',
+      '.....kGGGGYYYYYYYYGGGGk.',
+      '.....kddddddddddddddddk.',
+      '......kkkkkkkkkkkkkkkk..',
+    ],
+    {
+      k: '#0f172a',
+      w: '#f8fafc',
+      d: '#94a3b8',
+      S: '#cbd5e1',
+      M: '#92400e',
+      b: '#1d4ed8',
+      G: '#d97706',
+      Y: '#fde047',
+      g: '#f59e0b',
+    },
+    3
+  );
+
+  // 2. Lápida clásica + calavera y flor — 72x72
+  crearDesdeMatriz(
+    escena,
+    'muerte_lapida',
+    [
+      '........................',
+      '.......kkkkkkkkkk.......',
+      '.....kkGGGGGGGGGGkk.....',
+      '....kGGHHHHHHHHHHGGk....',
+      '....kGHGGGGGGGGGGHGk....',
+      '....kGHGkGkkGGkGGHGk....',
+      '....kGHGkGGkGkGkGHGk....',
+      '....kGHGkGkkGGkGGHGk....',
+      '....kGHGkGkGGGkGGHGk....',
+      '....kGHGGGGGGGGGGHGk....',
+      '....kGGddddddddddGGk....',
+      '....kGddddddddddddGk....',
+      '....kGdddkkkkkdddddGk...',
+      '...kGGddkwwwwwkddGGk....',
+      '...kGGdkwwkwwkwkdGGk....',
+      '...kGGdkwwwkwwwkdGGk....',
+      '...kGGddkwwwwwkddGGk....',
+      '..kkGGGddkdkdkddGGGkk...',
+      '.kGGGGGGddddddddGGGGGGk.',
+      '.kddRRddddddddddddggggk.',
+      '.kggRRggggggggggggggggk.',
+      '.kggggggggggggggggggggk.',
+      '..kkkkkkkkkkkkkkkkkkkk..',
+      '....ssssssssssssssss....',
+    ],
+    {
+      k: '#0f172a',
+      G: '#64748b',
+      H: '#cbd5e1',
+      d: '#475569',
+      w: '#f8fafc',
+      g: '#22c55e',
+      R: '#ef4444',
+      s: 'rgba(15, 23, 42, 0.35)',
+    },
+    3
+  );
+
+  // 3. Camilla / ambulancia de rescate — 72x72
+  crearDesdeMatriz(
+    escena,
+    'muerte_camilla',
+    [
+      '........................',
+      '........................',
+      '.........kkkkkk.........',
+      '........kBBwwRRk........',
+      '.......kkkkkkkkkk.......',
+      '....kkkkwwwwwwwwkkkk....',
+      '...kwwwwwwwwwwwwwwwwk...',
+      '..kwwwwwwRRwwwwcccccck..',
+      '..kwwwwwwRRwwwwcCCCCck..',
+      '..kwwwwRRRRRRwwcCCCCck..',
+      '..kwwwwRRRRRRwwcCCCCck..',
+      '..kwwwwwwRRwwwwcccccck..',
+      '..kwwwwwwRRwwwwwwwwwwk..',
+      '..kRRRRRRRRRRRRRRRRRRk..',
+      '..kwwwwwwwwwwwwwwwwwwk..',
+      '..kddddddddddddddddddk..',
+      '..kkkdddddddddddddYYkk..',
+      '..kddkkkkdddddppppkkkk..',
+      '....kkggkk...kkggkk.....',
+      '....kggggk...kggggk.....',
+      '....kkggkk...kkggkk.....',
+      '.....kkkk.....kkkk......',
+      '....ssssssssssssssss....',
+      '........................',
+    ],
+    {
+      k: '#0f172a',
+      w: '#f8fafc',
+      R: '#ef4444',
+      B: '#38bdf8',
+      c: '#0284c7',
+      C: '#bae6fd',
+      d: '#cbd5e1',
+      Y: '#fde047',
+      p: '#94a3b8',
+      g: '#334155',
+      s: 'rgba(15, 23, 42, 0.35)',
+    },
+    3
+  );
 }

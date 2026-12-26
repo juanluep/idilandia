@@ -20,6 +20,7 @@ import { crearTexturasPixelArt } from '../utils/texturasProvisionales';
 import { colocarDecoracionOficina } from '../utils/decoracionOficina';
 import { formatearTiempo, registrarResultadoPartida } from '../utils/progreso';
 import { compartirResultado } from '../utils/compartir';
+import { PanelConfiguracion } from '../utils/panelConfiguracion';
 import { sonido } from '../utils/sonido';
 import { SistemaArmas, type ObjetivoCombate } from '../sistemas/SistemaArmas';
 import { SistemaSabor } from '../sistemas/SistemaSabor';
@@ -137,6 +138,7 @@ export class EscenaJuego extends Phaser.Scene {
   private faseCaminarJugador = 0;
   private partidaTerminada = false;
   private pausadoPorMejora = false;
+  private pausadoPorConfig = false;
   private excelDisparados = new Set<number>();
 
   // Jefe final Balero
@@ -169,9 +171,10 @@ export class EscenaJuego extends Phaser.Scene {
   private iconoBugMini!: Phaser.GameObjects.Image;
   private textoBajas!: Phaser.GameObjects.Text;
 
-  // Botón de silencio de sonido retro
-  private btnSilencio!: Phaser.GameObjects.Rectangle;
-  private txtSilencio!: Phaser.GameObjects.Text;
+  // Botón de configuración (música 8-bit, efectos e intro)
+  private btnConfig!: Phaser.GameObjects.Rectangle;
+  private txtConfig!: Phaser.GameObjects.Text;
+  private panelConfig!: PanelConfiguracion;
 
   // Barra de XP y nivel
   private barraXpRelleno!: Phaser.GameObjects.Rectangle;
@@ -327,6 +330,7 @@ export class EscenaJuego extends Phaser.Scene {
     this.faseCaminarJugador = 0;
     this.partidaTerminada = false;
     this.pausadoPorMejora = false;
+    this.pausadoPorConfig = false;
     this.ayudaOculta = false;
     this.excelDisparados = new Set<number>();
     this.gemasXP = [];
@@ -742,26 +746,38 @@ export class EscenaJuego extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(103);
 
-    // Botón de silencio (arriba derecha)
-    this.btnSilencio = this.add
+    // Botón de configuración (arriba derecha: música 8-bit, efectos e intro)
+    this.panelConfig = new PanelConfiguracion(this, (abierto) => {
+      this.pausadoPorConfig = abierto;
+      if (abierto) {
+        this.joystick?.establecerHabilitado(false);
+        this.physics.pause();
+      } else if (!this.partidaTerminada && !this.pausadoPorMejora) {
+        this.physics.resume();
+        this.joystick?.establecerHabilitado(true);
+      }
+    });
+
+    this.btnConfig = this.add
       .rectangle(0, 0, 28, 32, 0x0f172a, 0.92)
       .setStrokeStyle(2, 0x475569, 1)
       .setScrollFactor(0)
       .setDepth(104)
       .setInteractive({ useHandCursor: true });
 
-    this.txtSilencio = this.add
-      .text(0, 0, sonido.estaSilenciado() ? '🔇' : '🔊', {
+    this.txtConfig = this.add
+      .text(0, 0, '⚙', {
         fontFamily: 'monospace',
-        fontSize: '12px',
+        fontSize: '14px',
+        color: '#e2e8f0',
       })
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
       .setDepth(105);
 
-    this.btnSilencio.on('pointerdown', () => {
-      const mudo = sonido.alternarSilencio();
-      this.txtSilencio.setText(mudo ? '🔇' : '🔊');
+    this.btnConfig.on('pointerdown', () => {
+      if (this.partidaTerminada || this.pausadoPorMejora) return;
+      this.panelConfig.alternar();
     });
 
     // Barra de XP
@@ -928,13 +944,13 @@ export class EscenaJuego extends Phaser.Scene {
     this.actualizarBarraVida();
 
     const hMini = 32;
-    const wSilencio = 28;
-    const xSilencioCentro = xDer - wSilencio / 2;
-    this.btnSilencio.setPosition(xSilencioCentro, ySuperior + hMini / 2);
-    this.txtSilencio.setPosition(xSilencioCentro, ySuperior + hMini / 2);
+    const wConfig = 28;
+    const xConfigCentro = xDer - wConfig / 2;
+    this.btnConfig.setPosition(xConfigCentro, ySuperior + hMini / 2);
+    this.txtConfig.setPosition(xConfigCentro, ySuperior + hMini / 2);
 
     const wBajas = 64;
-    const xBajas = xDer - wSilencio - 4 - wBajas;
+    const xBajas = xDer - wConfig - 4 - wBajas;
     this.dibujarMarcoHudPixel(g, xBajas, ySuperior, wBajas, hMini, 0xef4444);
     this.iconoBugMini.setPosition(xBajas + 6, ySuperior + hMini / 2 + 1);
     this.textoBajas.setPosition(xBajas + wBajas - 8, ySuperior + hMini / 2);
@@ -1029,6 +1045,7 @@ export class EscenaJuego extends Phaser.Scene {
         item.objeto.setPosition(centroX + (item.offsetX ?? 0), cy + item.offsetY);
       }
     }
+    this.panelConfig?.actualizarDisposicion(ancho, alto);
   }
 
   private alRedimensionar(gameSize: Phaser.Structs.Size): void {
@@ -1039,7 +1056,7 @@ export class EscenaJuego extends Phaser.Scene {
   }
 
   public update(tiempo: number, delta: number): void {
-    if (this.partidaTerminada || this.pausadoPorMejora) {
+    if (this.partidaTerminada || this.pausadoPorMejora || this.pausadoPorConfig) {
       return;
     }
 
@@ -2195,12 +2212,17 @@ export class EscenaJuego extends Phaser.Scene {
     // U (actualización InNube), J (interrupción jefe), Q (Quino), D (secundario enemigo)
     if (this.input.keyboard) {
       this.handlerTeclasDebug = (ev: KeyboardEvent) => {
-        if (this.partidaTerminada || this.pausadoPorMejora) return;
         const k = ev.key.toLowerCase();
+        if (k === 'c' && !this.partidaTerminada && !this.pausadoPorMejora) {
+          this.panelConfig.alternar();
+          return;
+        }
+        if (this.partidaTerminada || this.pausadoPorMejora || this.pausadoPorConfig) return;
         if (k === 'i') this.alternarInvencibleDebug();
         else if (k === 'b') this.saltarAJefeDebug();
         else if (k === 'l') this.sumarXP(this.xpSiguiente);
         else if (k === 'v') this.finalizarPartida(true);
+        else if (k === 'k') this.finalizarPartida(false);
         else if (k === 'u') this.sistemaSabor.dispararActualizacion(this.tiempoSobrevividoMs);
         else if (k === 'j') this.sistemaSabor.iniciarInterrupcionJefe(this.tiempoSobrevividoMs);
         else if (k === 'q') this.sistemaSabor.invocarQuino(this.tiempoSobrevividoMs);
@@ -2374,8 +2396,33 @@ export class EscenaJuego extends Phaser.Scene {
     this.textoEstadoJugador.setVisible(false);
 
     this.physics.pause();
+
+    // En derrota, elegir aleatoriamente entre La Canina, lápida con calavera o camilla/ambulancia
+    const opcionesMuerte = [
+      { textura: 'muerte_canina', etiqueta: 'La Canina vino a por ti' },
+      { textura: 'muerte_lapida', etiqueta: 'R.I.P. · Caído en producción' },
+      { textura: 'muerte_camilla', etiqueta: '¡Evacuado en camilla de I+D+i!' },
+    ];
+    const muerteElegida = Phaser.Utils.Array.GetRandom(opcionesMuerte);
+
     if (!victoria) {
-      this.jugador.setTint(0xef4444).setAlpha(0.85);
+      sonido.derrota();
+      this.jugador.setTint(0x94a3b8).setAlpha(0.28);
+      if (this.textures.exists(muerteElegida.textura)) {
+        const spMuerte = this.add
+          .image(this.jugador.x, this.jugador.y - 4, muerteElegida.textura)
+          .setOrigin(0.5, 0.92)
+          .setDepth(35)
+          .setScale(0.2);
+        this.tweens.add({
+          targets: spMuerte,
+          scale: 1.15,
+          duration: 280,
+          ease: 'Back.Out',
+        });
+      }
+      this.emisorParticulas.setParticleTint(0xef4444);
+      this.emisorParticulas.explode(18, this.jugador.x, this.jugador.y - 24);
     }
 
     const segundosPartida = Math.floor(this.tiempoSobrevividoMs / 1000);
@@ -2409,7 +2456,7 @@ export class EscenaJuego extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(200);
 
-    const altoTarjeta = victoria ? 516 : 458;
+    const altoTarjeta = victoria ? 516 : 498;
     const colorBorde = victoria ? 0x22c55e : 0xef4444;
     const tarjeta = this.add
       .rectangle(cx, cy, 322, altoTarjeta, 0x0f172a, 0.97)
@@ -2495,15 +2542,43 @@ export class EscenaJuego extends Phaser.Scene {
       );
     } else {
       const retrato = this.add
-        .image(cx, cy + yRetrato, texturaRetrato)
+        .image(cx - 56, cy + yRetrato, texturaRetrato)
         .setOrigin(0.5, 0.5)
         .setScrollFactor(0)
+        .setDepth(202)
+        .setTint(0xcbd5e1);
+      retrato.setScale(78 / retrato.height);
+
+      if (this.textures.exists(muerteElegida.textura)) {
+        const imgMuerte = this.add
+          .image(cx + 56, cy + yRetrato, muerteElegida.textura)
+          .setOrigin(0.5, 0.5)
+          .setScrollFactor(0)
+          .setDepth(202);
+        imgMuerte.setScale(80 / imgMuerte.height);
+        this.elementosFinPartida.push({ objeto: imgMuerte, offsetX: 56, offsetY: yRetrato });
+      }
+
+      const etiquetaMuerte = this.add
+        .text(cx, cy + yTop + 178, muerteElegida.etiqueta, {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fecaca',
+          backgroundColor: '#7f1d1d',
+          padding: { left: 8, right: 8, top: 4, bottom: 4 },
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
         .setDepth(202);
-      retrato.setScale(82 / retrato.height);
-      this.elementosFinPartida.push({ objeto: retrato, offsetY: yRetrato });
+
+      this.elementosFinPartida.push(
+        { objeto: retrato, offsetX: -56, offsetY: yRetrato },
+        { objeto: etiquetaMuerte, offsetY: yTop + 178 }
+      );
     }
 
-    const yBloque = victoria ? yTop + 216 : yTop + 184;
+    const yBloque = yTop + 214;
 
     // Veredicto de Oliver según tareas del Gantt cumplidas
     const cajaOliver = this.add
@@ -2710,6 +2785,7 @@ export class EscenaJuego extends Phaser.Scene {
       this.input.keyboard?.off('keydown', this.handlerTeclasDebug);
       this.handlerTeclasDebug = undefined;
     }
+    this.panelConfig?.destruir();
     this.sistemaArmas?.destruir();
     this.sistemaSabor?.destruir();
     this.joystick?.destruir();

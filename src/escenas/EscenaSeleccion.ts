@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import datosPersonajesRaw from '../data/personajes.json';
 import datosOficinaRaw from '../data/oficina.json';
 import type { DatosOficina, DatosPersonaje } from '../tipos';
+import { PanelConfiguracion } from '../utils/panelConfiguracion';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
 import { cargarProgreso, guardarUltimoPersonaje } from '../utils/progreso';
-import { sonido } from '../utils/sonido';
 
 const personajes = datosPersonajesRaw as DatosPersonaje[];
 const oficina = datosOficinaRaw as DatosOficina;
@@ -39,8 +39,9 @@ export class EscenaSeleccion extends Phaser.Scene {
   private textoSubtitulo!: Phaser.GameObjects.Text;
   private btnVolverInicio!: Phaser.GameObjects.Rectangle;
   private txtVolverInicio!: Phaser.GameObjects.Text;
-  private btnSilencio!: Phaser.GameObjects.Rectangle;
-  private txtSilencio!: Phaser.GameObjects.Text;
+  private btnConfig!: Phaser.GameObjects.Rectangle;
+  private txtConfig!: Phaser.GameObjects.Text;
+  private panelConfig!: PanelConfiguracion;
 
   // Tarjeta principal del retrato grande
   private marcoTarjeta!: Phaser.GameObjects.Graphics;
@@ -178,23 +179,25 @@ export class EscenaSeleccion extends Phaser.Scene {
 
     this.btnVolverInicio.on('pointerdown', () => this.scene.start('EscenaInicio'));
 
-    this.btnSilencio = this.add
+    this.panelConfig = new PanelConfiguracion(this);
+
+    this.btnConfig = this.add
       .rectangle(0, 0, 30, 30, 0x1e293b, 0.95)
       .setStrokeStyle(1, 0x64748b, 1)
       .setDepth(14)
       .setInteractive({ useHandCursor: true });
 
-    this.txtSilencio = this.add
-      .text(0, 0, sonido.estaSilenciado() ? '🔇' : '🔊', {
+    this.txtConfig = this.add
+      .text(0, 0, '⚙', {
         fontFamily: 'monospace',
-        fontSize: '12px',
+        fontSize: '14px',
+        color: '#e2e8f0',
       })
       .setOrigin(0.5)
       .setDepth(15);
 
-    this.btnSilencio.on('pointerdown', () => {
-      const mudo = sonido.alternarSilencio();
-      this.txtSilencio.setText(mudo ? '🔇' : '🔊');
+    this.btnConfig.on('pointerdown', () => {
+      this.panelConfig.alternar();
     });
   }
 
@@ -558,8 +561,9 @@ export class EscenaSeleccion extends Phaser.Scene {
     this.textoSubtitulo.setPosition(centroX, yTop + 36);
     this.btnVolverInicio.setPosition(34, yTop + 24);
     this.txtVolverInicio.setPosition(34, yTop + 24);
-    this.btnSilencio.setPosition(ancho - 34, yTop + 24);
-    this.txtSilencio.setPosition(ancho - 34, yTop + 24);
+    this.btnConfig.setPosition(ancho - 34, yTop + 24);
+    this.txtConfig.setPosition(ancho - 34, yTop + 24);
+    this.panelConfig.actualizarDisposicion(ancho, alto);
 
     // 2. Botón inferior JUGAR (44 px)
     const hBoton = 44;
@@ -676,12 +680,14 @@ export class EscenaSeleccion extends Phaser.Scene {
   }
 
   private iniciarPartida(): void {
+    if (this.panelConfig.estaAbierto()) return;
     const personaje = personajes[this.indiceSeleccionado];
     guardarUltimoPersonaje(personaje.id);
     this.scene.start('EscenaJuego', { personajeId: personaje.id });
   }
 
   private alCerrarEscena(): void {
+    this.panelConfig.destruir();
     this.scale.off('resize', this.alRedimensionar, this);
     const kb = this.input.keyboard;
     if (kb) {
