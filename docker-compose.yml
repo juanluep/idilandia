@@ -12,6 +12,8 @@ services:
       TZ: Europe/Madrid
       # BASIC_AUTH_USER: "${BASIC_AUTH_USER:-idilandia}"
       # BASIC_AUTH_PASS: "${BASIC_AUTH_PASS:-actualizacion2026}"
+    volumes:
+      - idilandia_datos:/data
     networks:
       - traefik_net
     labels:
@@ -38,3 +40,6 @@ networks:
   traefik_net:
     external: true
     name: ${TRAEFIK_NETWORK:-traefik}
+
+volumes:
+  idilandia_datos:

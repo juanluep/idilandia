@@ -18,7 +18,16 @@ import { JoystickVirtual } from '../controles/JoystickVirtual';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
 import { crearTexturasPixelArt } from '../utils/texturasProvisionales';
 import { colocarDecoracionOficina } from '../utils/decoracionOficina';
-import { formatearTiempo, registrarResultadoPartida } from '../utils/progreso';
+import {
+  guardarPartidaPersonal,
+  guardarUltimasIniciales,
+  registrarResultadoPartida,
+} from '../utils/progreso';
+import {
+  ALFABETO_INICIALES,
+  enviarPuntuacionGlobal,
+  sanearInicialesCliente,
+} from '../utils/ranking';
 import { compartirResultado } from '../utils/compartir';
 import { PanelConfiguracion } from '../utils/panelConfiguracion';
 import { sonido } from '../utils/sonido';
@@ -216,6 +225,7 @@ export class EscenaJuego extends Phaser.Scene {
     offsetX?: number;
     offsetY: number;
   }> = [];
+  private handlerTeclasIniciales?: (ev: KeyboardEvent) => void;
 
   // Modo de prueba (?debug=1)
   private modoDebug = false;
@@ -1254,15 +1264,18 @@ export class EscenaJuego extends Phaser.Scene {
     }
 
     const oleada = this.obtenerOleadaActual();
-    const intervaloMs = (this.jefeAparecido ? oleada.cada_s * 1.45 : oleada.cada_s) * 1000;
+    const intervaloMs = (this.jefeAparecido ? oleada.cada_s * 2.35 : oleada.cada_s) * 1000;
     this.acumuladorAparicionMs += deltaMs;
     if (this.acumuladorAparicionMs < intervaloMs) return;
     this.acumuladorAparicionMs -= intervaloMs;
 
+    const maxActivos = this.jefeAparecido
+      ? 14
+      : Math.min(26, equilibrio.maxEnemigosEnPantalla);
     const activos = this.grupoEnemigos.countActive(true);
-    if (activos >= equilibrio.maxEnemigosEnPantalla) return;
+    if (activos >= maxActivos) return;
 
-    const cantidad = Math.min(oleada.cantidad, equilibrio.maxEnemigosEnPantalla - activos);
+    const cantidad = Math.min(oleada.cantidad, maxActivos - activos);
     for (let i = 0; i < cantidad; i++) {
       const tipo = Phaser.Utils.Array.GetRandom(oleada.tipos);
       this.generarEnemigoFueraDeVista(tipo);
@@ -1507,12 +1520,20 @@ export class EscenaJuego extends Phaser.Scene {
 
       if (tiempo >= sp.empujeHasta) {
         const vel = sp.velocidadBase * factorLento;
+        let vx = 0;
+        let vy = 0;
         // Dani Urgente mantiene media distancia lanzando oleadas de tickets y correos
         if (sec.id === 'dani_urgente' && dist < 135) {
-          cuerpo.setVelocity(-(dx / dist) * vel * 0.65, -(dy / dist) * vel * 0.65);
+          vx = -(dx / dist) * vel * 0.65;
+          vy = -(dy / dist) * vel * 0.65;
         } else {
-          cuerpo.setVelocity((dx / dist) * vel, (dy / dist) * vel);
+          vx = (dx / dist) * vel;
+          vy = (dy / dist) * vel;
         }
+
+        // Separación suave entre secundarios y respecto a Balero para que no se solapen encima
+        const sep = this.calcularSeparacion(sp.x, sp.y, sp, 84, 96);
+        cuerpo.setVelocity(vx + sep.x * 78, vy + sep.y * 78);
       }
 
       sp.setFlipX(dx < 0);
@@ -1535,12 +1556,15 @@ export class EscenaJuego extends Phaser.Scene {
         sec.escudoGraficos.strokeCircle(sp.x, sp.y - 34, rad);
       }
 
-      // Ataque de Dani Urgente cada 3 s: lanza un ticket y un correo
+      // Ataque de Dani Urgente cada 3 s: lanza ticket o correo respetando el tope de pantalla
       if (sec.id === 'dani_urgente' && ahora >= sec.proximoAtaqueMs) {
         sec.proximoAtaqueMs = ahora + equilibrio.secundarios.dani_urgente.lanza_tickets_cada_s * 1000;
-        if (this.grupoEnemigos.countActive(true) < equilibrio.maxEnemigosEnPantalla + 8) {
-          this.generarEnemigoEnPosicion('ticket', sp.x + 18, sp.y - 20);
-          this.generarEnemigoEnPosicion('correo', sp.x - 18, sp.y - 20);
+        const maxEnemigos = this.jefeAparecido ? 16 : 26;
+        if (this.grupoEnemigos.countActive(true) < maxEnemigos) {
+          this.generarEnemigoEnPosicion('ticket', sp.x + 34, sp.y - 24);
+          if (this.grupoEnemigos.countActive(true) < maxEnemigos) {
+            this.generarEnemigoEnPosicion('correo', sp.x - 34, sp.y - 24);
+          }
         }
       }
 
@@ -1675,8 +1699,10 @@ export class EscenaJuego extends Phaser.Scene {
         if (pctVida <= hito && !jefe.hitosInvocacionDisparados.has(hito)) {
           jefe.hitosInvocacionDisparados.add(hito);
           this.mostrarBocadilloJefe(ataqueInvocar.frase);
-          this.mostrarAlertaBanner('¡Balero invoca 10 bugs!', '#fca5a5');
-          for (let i = 0; i < 10; i++) {
+          this.mostrarAlertaBanner('¡Balero invoca bugs de la actualización!', '#fca5a5');
+          const espacioLibre = Math.max(0, 20 - this.grupoEnemigos.countActive(true));
+          const cantidadBugs = Math.min(6, Math.max(3, espacioLibre));
+          for (let i = 0; i < cantidadBugs; i++) {
             this.generarEnemigoFueraDeVista('bug');
           }
         }
@@ -1745,30 +1771,98 @@ export class EscenaJuego extends Phaser.Scene {
     this.hudJefeRelleno.width = Math.max(0, Math.round(this.anchoMaxBarraJefe * prop));
   }
 
+  private calcularSeparacion(
+    x: number,
+    y: number,
+    propio: EnemigoSprite,
+    radioVecino: number,
+    radioJefes: number
+  ): { x: number; y: number } {
+    let sx = 0;
+    let sy = 0;
+
+    // Separación de secundarios (Álex, Dani, Don Javier)
+    for (const sec of this.secundariosEnemigos) {
+      if (!sec.sprite.active || sec.sprite === propio) continue;
+      const dx = x - sec.sprite.x;
+      const dy = y - sec.sprite.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.01 && d < radioVecino) {
+        const fuerza = (radioVecino - d) / radioVecino;
+        sx += (dx / d) * fuerza;
+        sy += (dy / d) * fuerza;
+      }
+    }
+
+    // Separación respecto al jefe Balero
+    if (this.jefe && this.jefe.sprite.active && this.jefe.sprite !== propio) {
+      const dx = x - this.jefe.sprite.x;
+      const dy = y - this.jefe.sprite.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.01 && d < radioJefes) {
+        const fuerza = ((radioJefes - d) / radioJefes) * 1.35;
+        sx += (dx / d) * fuerza;
+        sy += (dy / d) * fuerza;
+      }
+    }
+
+    return { x: sx, y: sy };
+  }
+
   private actualizarEnemigos(tiempo: number, delta: number): void {
     const objetivoX = this.jugador.x;
     const objetivoY = this.jugador.y - 22;
     const factorLento = this.tiempoSobrevividoMs < this.enemigosRalentizadosHasta ? 0.5 : 1;
 
+    const activos: EnemigoSprite[] = [];
     for (const hijo of this.grupoEnemigos.getChildren()) {
-      const enemigo = hijo as EnemigoSprite;
-      if (!enemigo.active) continue;
+      const e = hijo as EnemigoSprite;
+      if (e.active) activos.push(e);
+    }
 
+    for (let i = 0; i < activos.length; i++) {
+      const enemigo = activos[i];
       const cuerpo = enemigo.body as Phaser.Physics.Arcade.Body;
       const dx = objetivoX - enemigo.x;
       const dy = objetivoY - enemigo.y;
 
       if (tiempo >= enemigo.empujeHasta) {
         const vel = enemigo.velocidadBase * factorLento;
+        let vx = 0;
+        let vy = 0;
+
         if (this.tiempoSobrevividoMs < enemigo.confundidoHasta) {
-          cuerpo.setVelocity(
-            Math.cos(enemigo.anguloConfusion) * vel * 0.85,
-            Math.sin(enemigo.anguloConfusion) * vel * 0.85
-          );
+          vx = Math.cos(enemigo.anguloConfusion) * vel * 0.85;
+          vy = Math.sin(enemigo.anguloConfusion) * vel * 0.85;
         } else {
           const distancia = Math.hypot(dx, dy) || 1;
-          cuerpo.setVelocity((dx / distancia) * vel, (dy / distancia) * vel);
+          vx = (dx / distancia) * vel;
+          vy = (dy / distancia) * vel;
         }
+
+        // Separación suave entre enemigos comunes para evitar apelotonamiento
+        const radioMin = enemigo.tipoId === 'excel_gigante' ? 54 : 38;
+        let sepX = 0;
+        let sepY = 0;
+        for (let j = 0; j < activos.length; j++) {
+          if (i === j) continue;
+          const otro = activos[j];
+          const ox = enemigo.x - otro.x;
+          const oy = enemigo.y - otro.y;
+          const d = Math.hypot(ox, oy);
+          if (d > 0.01 && d < radioMin) {
+            const f = (radioMin - d) / radioMin;
+            sepX += (ox / d) * f;
+            sepY += (oy / d) * f;
+          }
+        }
+
+        // También mantener distancia limpia respecto a Álex/Dani/Don Javier y Balero
+        const sepJefes = this.calcularSeparacion(enemigo.x, enemigo.y, enemigo, 64, 78);
+        sepX += sepJefes.x;
+        sepY += sepJefes.y;
+
+        cuerpo.setVelocity(vx + sepX * 68, vy + sepY * 68);
       }
 
       enemigo.setFlipX(dx < 0);
@@ -2456,10 +2550,10 @@ export class EscenaJuego extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(200);
 
-    const altoTarjeta = victoria ? 516 : 498;
+    const altoTarjeta = 568;
     const colorBorde = victoria ? 0x22c55e : 0xef4444;
     const tarjeta = this.add
-      .rectangle(cx, cy, 322, altoTarjeta, 0x0f172a, 0.97)
+      .rectangle(cx, cy, 326, altoTarjeta, 0x0f172a, 0.97)
       .setStrokeStyle(3, colorBorde, 0.98)
       .setScrollFactor(0)
       .setDepth(201);
@@ -2467,9 +2561,9 @@ export class EscenaJuego extends Phaser.Scene {
     const yTop = -Math.round(altoTarjeta / 2);
 
     const titulo = this.add
-      .text(cx, cy + yTop + 26, victoria ? textos.victoria.titulo : 'FIN DE PARTIDA', {
+      .text(cx, cy + yTop + 22, victoria ? textos.victoria.titulo : 'FIN DE PARTIDA', {
         fontFamily: 'monospace',
-        fontSize: '21px',
+        fontSize: '20px',
         fontStyle: 'bold',
         color: victoria ? '#4ade80' : '#f87171',
       })
@@ -2482,13 +2576,13 @@ export class EscenaJuego extends Phaser.Scene {
       : Phaser.Utils.Array.GetRandom(textos.frasesDerrota);
 
     const subtitulo = this.add
-      .text(cx, cy + yTop + 56, mensajeEditable, {
+      .text(cx, cy + yTop + 46, mensajeEditable, {
         fontFamily: 'monospace',
-        fontSize: '9px',
+        fontSize: '8.5px',
         fontStyle: 'bold',
         color: victoria ? '#fef08a' : '#94a3b8',
         align: 'center',
-        wordWrap: { width: 292 },
+        wordWrap: { width: 298 },
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -2496,40 +2590,40 @@ export class EscenaJuego extends Phaser.Scene {
 
     this.elementosFinPartida = [
       { objeto: tarjeta, offsetY: 0 },
-      { objeto: titulo, offsetY: yTop + 26 },
-      { objeto: subtitulo, offsetY: yTop + 56 },
+      { objeto: titulo, offsetY: yTop + 22 },
+      { objeto: subtitulo, offsetY: yTop + 46 },
     ];
 
-    // Retrato del personaje (+ el elefante en victoria con el gancho del Capítulo 2)
+    // Retrato del personaje (+ el elefante en victoria o sprite de muerte aleatorio en derrota)
     const claveSprite = `sprite_${this.personajeActual.id}`;
     const texturaRetrato = this.textures.exists(claveSprite)
       ? claveSprite
       : `jugador_${this.personajeActual.id}`;
 
-    const yRetrato = yTop + 124;
+    const yRetrato = yTop + 102;
     if (victoria && this.textures.exists('sprite_elefante')) {
       const retrato = this.add
         .image(cx - 56, cy + yRetrato, texturaRetrato)
         .setOrigin(0.5, 0.5)
         .setScrollFactor(0)
         .setDepth(202);
-      retrato.setScale(80 / retrato.height);
+      retrato.setScale(68 / retrato.height);
 
       const elefanteVic = this.add
         .image(cx + 56, cy + yRetrato, 'sprite_elefante')
         .setOrigin(0.5, 0.5)
         .setScrollFactor(0)
         .setDepth(202);
-      elefanteVic.setScale(82 / elefanteVic.height);
+      elefanteVic.setScale(70 / elefanteVic.height);
 
       const ganchoCap2 = this.add
-        .text(cx, cy + yTop + 178, textos.victoria.ganchoCapitulo2, {
+        .text(cx, cy + yTop + 148, textos.victoria.ganchoCapitulo2, {
           fontFamily: 'monospace',
-          fontSize: '10px',
+          fontSize: '9.5px',
           fontStyle: 'bold',
           color: '#e879f9',
           backgroundColor: '#2e1065',
-          padding: { left: 8, right: 8, top: 4, bottom: 4 },
+          padding: { left: 8, right: 8, top: 3, bottom: 3 },
         })
         .setOrigin(0.5)
         .setScrollFactor(0)
@@ -2538,7 +2632,7 @@ export class EscenaJuego extends Phaser.Scene {
       this.elementosFinPartida.push(
         { objeto: retrato, offsetX: -56, offsetY: yRetrato },
         { objeto: elefanteVic, offsetX: 56, offsetY: yRetrato },
-        { objeto: ganchoCap2, offsetY: yTop + 178 }
+        { objeto: ganchoCap2, offsetY: yTop + 148 }
       );
     } else {
       const retrato = this.add
@@ -2547,7 +2641,7 @@ export class EscenaJuego extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(202)
         .setTint(0xcbd5e1);
-      retrato.setScale(78 / retrato.height);
+      retrato.setScale(68 / retrato.height);
 
       if (this.textures.exists(muerteElegida.textura)) {
         const imgMuerte = this.add
@@ -2555,18 +2649,18 @@ export class EscenaJuego extends Phaser.Scene {
           .setOrigin(0.5, 0.5)
           .setScrollFactor(0)
           .setDepth(202);
-        imgMuerte.setScale(80 / imgMuerte.height);
+        imgMuerte.setScale(70 / imgMuerte.height);
         this.elementosFinPartida.push({ objeto: imgMuerte, offsetX: 56, offsetY: yRetrato });
       }
 
       const etiquetaMuerte = this.add
-        .text(cx, cy + yTop + 178, muerteElegida.etiqueta, {
+        .text(cx, cy + yTop + 148, muerteElegida.etiqueta, {
           fontFamily: 'monospace',
-          fontSize: '10px',
+          fontSize: '9.5px',
           fontStyle: 'bold',
           color: '#fecaca',
           backgroundColor: '#7f1d1d',
-          padding: { left: 8, right: 8, top: 4, bottom: 4 },
+          padding: { left: 8, right: 8, top: 3, bottom: 3 },
         })
         .setOrigin(0.5)
         .setScrollFactor(0)
@@ -2574,15 +2668,15 @@ export class EscenaJuego extends Phaser.Scene {
 
       this.elementosFinPartida.push(
         { objeto: retrato, offsetX: -56, offsetY: yRetrato },
-        { objeto: etiquetaMuerte, offsetY: yTop + 178 }
+        { objeto: etiquetaMuerte, offsetY: yTop + 148 }
       );
     }
 
-    const yBloque = yTop + 214;
+    const yBloque = yTop + 174;
 
     // Veredicto de Oliver según tareas del Gantt cumplidas
     const cajaOliver = this.add
-      .rectangle(cx, cy + yBloque + 16, 292, 46, 0x1e293b, 0.96)
+      .rectangle(cx, cy + yBloque + 16, 298, 40, 0x1e293b, 0.96)
       .setStrokeStyle(1, 0xf59e0b, 0.95)
       .setScrollFactor(0)
       .setDepth(202);
@@ -2594,67 +2688,310 @@ export class EscenaJuego extends Phaser.Scene {
         `VEREDICTO DE OLIVER (Gantt: ${tareasGantt})\n«${veredictoOliver}»`,
         {
           fontFamily: 'monospace',
-          fontSize: '9px',
+          fontSize: '8.5px',
           fontStyle: 'bold',
           color: '#fde68a',
           align: 'center',
-          wordWrap: { width: 276 },
-          lineSpacing: 3,
+          wordWrap: { width: 282 },
+          lineSpacing: 2,
         }
       )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(203);
 
-    const badgeRecord = this.add
-      .text(
-        cx,
-        cy + yBloque + 56,
-        esNuevoRecordTiempo
-          ? `★ ¡NUEVO RÉCORD! (${formatearTiempo(progreso.mejorTiempoS)})`
-          : `Mejor: ${formatearTiempo(progreso.mejorTiempoS)} · Victorias: ${progreso.victorias}`,
-        {
-          fontFamily: 'monospace',
-          fontSize: '10px',
-          fontStyle: 'bold',
-          color: esNuevoRecordTiempo ? '#fde047' : '#7dd3fc',
-        }
-      )
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(202);
-
     const resumen = this.add
       .text(
         cx,
-        cy + yBloque + 84,
-        `${this.personajeActual.nombre} (Nv. ${this.nivel}) · Mejoras: ${totalMejoras}\nTiempo: ${this.textoTiempo.text} · Incidencias: ${this.enemigosEliminados}`,
+        cy + yBloque + 54,
+        `${esNuevoRecordTiempo ? '★ ¡NUEVO RÉCORD! · ' : ''}${this.personajeActual.nombre} (Nv.${this.nivel} · ${totalMejoras} mej.)\nTiempo: ${this.textoTiempo.text} · Incidencias: ${this.enemigosEliminados}`,
         {
           fontFamily: 'monospace',
-          fontSize: '10px',
-          color: '#f8fafc',
+          fontSize: '9.5px',
+          fontStyle: 'bold',
+          color: esNuevoRecordTiempo ? '#fde047' : '#f8fafc',
           align: 'center',
-          lineSpacing: 4,
+          lineSpacing: 3,
         }
       )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(202);
 
-    const yBotones = yBloque + 130;
+    // === BLOQUE DE INICIALES ARCADE Y ENVÍO AL RANKING GLOBAL ===
+    const yRankBox = yBloque + 118;
+    const cajaRanking = this.add
+      .rectangle(cx, cy + yRankBox, 298, 88, 0x111c33, 0.96)
+      .setStrokeStyle(2, 0xf59e0b, 0.95)
+      .setScrollFactor(0)
+      .setDepth(202);
 
-    // Botón Compartir resultado (Web Share móvil o portapapeles)
+    const tituloRankingBox = this.add
+      .text(cx, cy + yRankBox - 34, 'ELIGE TUS INICIALES · RANKING GLOBAL', {
+        fontFamily: 'monospace',
+        fontSize: '8.5px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(203);
+
+    this.elementosFinPartida.push(
+      { objeto: cajaOliver, offsetY: yBloque + 16 },
+      { objeto: textoOliver, offsetY: yBloque + 16 },
+      { objeto: resumen, offsetY: yBloque + 54 },
+      { objeto: cajaRanking, offsetY: yRankBox },
+      { objeto: tituloRankingBox, offsetY: yRankBox - 34 }
+    );
+
+    const letras = sanearInicialesCliente(progreso.ultimasIniciales).split('');
+    let cursorLetra = 0;
+    let yaGuardado = false;
+    let enviando = false;
+
+    const cajasLetra: Phaser.GameObjects.Rectangle[] = [];
+    const textosLetra: Phaser.GameObjects.Text[] = [];
+    const offsetsLetraX = [-116, -78, -40];
+
+    const refrescarLetras = (): void => {
+      for (let i = 0; i < 3; i++) {
+        textosLetra[i].setText(letras[i]);
+        const activa = !yaGuardado && i === cursorLetra;
+        cajasLetra[i]
+          .setFillStyle(yaGuardado ? 0x14532d : 0x0f172a, 1)
+          .setStrokeStyle(2, yaGuardado ? 0x4ade80 : activa ? 0xfde047 : 0x475569, 1);
+        textosLetra[i].setColor(yaGuardado ? '#86efac' : activa ? '#fde047' : '#ffffff');
+      }
+    };
+
+    const cambiarLetra = (indice: number, delta: number): void => {
+      if (yaGuardado || enviando) return;
+      cursorLetra = indice;
+      const posActual = Math.max(0, ALFABETO_INICIALES.indexOf(letras[indice]));
+      const nuevaPos = (posActual + delta + ALFABETO_INICIALES.length) % ALFABETO_INICIALES.length;
+      letras[indice] = ALFABETO_INICIALES[nuevaPos];
+      guardarUltimasIniciales(letras.join(''));
+      sonido.tic();
+      refrescarLetras();
+    };
+
+    for (let i = 0; i < 3; i++) {
+      const ox = offsetsLetraX[i];
+
+      const btnArr = this.add
+        .rectangle(cx + ox, cy + yRankBox - 16, 30, 16, 0x1e293b, 1)
+        .setStrokeStyle(1, 0x64748b, 1)
+        .setScrollFactor(0)
+        .setDepth(204)
+        .setInteractive({ useHandCursor: true });
+      const txtArr = this.add
+        .text(cx + ox, cy + yRankBox - 16, '▲', {
+          fontFamily: 'monospace',
+          fontSize: '9px',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(205);
+      btnArr.on('pointerdown', () => cambiarLetra(i, 1));
+
+      const cajaL = this.add
+        .rectangle(cx + ox, cy + yRankBox + 7, 30, 26, 0x0f172a, 1)
+        .setStrokeStyle(2, i === 0 ? 0xfde047 : 0x475569, 1)
+        .setScrollFactor(0)
+        .setDepth(204)
+        .setInteractive({ useHandCursor: true });
+      const txtL = this.add
+        .text(cx + ox, cy + yRankBox + 7, letras[i], {
+          fontFamily: 'monospace',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#fde047',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(205);
+      cajaL.on('pointerdown', () => {
+        if (yaGuardado) return;
+        cursorLetra = i;
+        refrescarLetras();
+      });
+
+      const btnAbj = this.add
+        .rectangle(cx + ox, cy + yRankBox + 30, 30, 16, 0x1e293b, 1)
+        .setStrokeStyle(1, 0x64748b, 1)
+        .setScrollFactor(0)
+        .setDepth(204)
+        .setInteractive({ useHandCursor: true });
+      const txtAbj = this.add
+        .text(cx + ox, cy + yRankBox + 30, '▼', {
+          fontFamily: 'monospace',
+          fontSize: '9px',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(205);
+      btnAbj.on('pointerdown', () => cambiarLetra(i, -1));
+
+      cajasLetra.push(cajaL);
+      textosLetra.push(txtL);
+
+      this.elementosFinPartida.push(
+        { objeto: btnArr, offsetX: ox, offsetY: yRankBox - 16 },
+        { objeto: txtArr, offsetX: ox, offsetY: yRankBox - 16 },
+        { objeto: cajaL, offsetX: ox, offsetY: yRankBox + 7 },
+        { objeto: txtL, offsetX: ox, offsetY: yRankBox + 7 },
+        { objeto: btnAbj, offsetX: ox, offsetY: yRankBox + 30 },
+        { objeto: txtAbj, offsetX: ox, offsetY: yRankBox + 30 }
+      );
+    }
+
+    const btnGuardarRank = this.add
+      .rectangle(cx + 68, cy + yRankBox + 2, 132, 34, 0xd97706, 1)
+      .setStrokeStyle(2, 0xfde047, 1)
+      .setScrollFactor(0)
+      .setDepth(204)
+      .setInteractive({ useHandCursor: true });
+
+    const txtGuardarRank = this.add
+      .text(cx + 68, cy + yRankBox + 2, 'GUARDAR MARCA', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(205);
+
+    const estadoGuardarRank = this.add
+      .text(cx + 68, cy + yRankBox + 28, 'Sube al Top 5 global', {
+        fontFamily: 'monospace',
+        fontSize: '8px',
+        color: '#94a3b8',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(203);
+
+    const guardarEnRanking = async (): Promise<void> => {
+      if (yaGuardado || enviando) return;
+      enviando = true;
+      const inicialesFinales = sanearInicialesCliente(letras.join(''));
+      txtGuardarRank.setText('GUARDANDO...');
+      btnGuardarRank.setFillStyle(0x475569, 1);
+
+      // Guardar siempre en tus mejores datos personales locales
+      guardarPartidaPersonal({
+        iniciales: inicialesFinales,
+        personajeId: this.personajeActual.id,
+        tiempoS: segundosPartida,
+        incidencias: this.enemigosEliminados,
+        victoria,
+      });
+
+      const res = await enviarPuntuacionGlobal({
+        iniciales: inicialesFinales,
+        personajeId: this.personajeActual.id,
+        tiempoS: segundosPartida,
+        incidencias: this.enemigosEliminados,
+        victoria,
+      });
+
+      if (!txtGuardarRank.active) return;
+      enviando = false;
+      yaGuardado = true;
+      refrescarLetras();
+
+      if (res.ok) {
+        sonido.subirNivel();
+        btnGuardarRank.setFillStyle(0x15803d, 1).setStrokeStyle(2, 0x86efac, 1);
+        txtGuardarRank.setText(
+          res.entroEnTop5 ? `🏆 ¡#${res.posicionGlobal} TOP 5!` : `✓ GUARDADO (#${res.posicionGlobal})`
+        );
+        estadoGuardarRank
+          .setText(`Iniciales: ${inicialesFinales}`)
+          .setColor(res.entroEnTop5 ? '#fde047' : '#86efac');
+      } else {
+        btnGuardarRank.setFillStyle(0x1e3a5f, 1).setStrokeStyle(2, 0x38bdf8, 1);
+        txtGuardarRank.setText('✓ GUARDADO LOCAL');
+        estadoGuardarRank.setText('Sin servidor (guardado aquí)').setColor('#fb923c');
+      }
+    };
+
+    btnGuardarRank.on('pointerdown', () => {
+      void guardarEnRanking();
+    });
+
+    // Teclado en PC para teclear iniciales directamente y pulsar Enter para guardar
+    this.handlerTeclasIniciales = (ev: KeyboardEvent) => {
+      if (!this.partidaTerminada) return;
+      if (yaGuardado) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          this.reiniciarPartida();
+        }
+        return;
+      }
+      if (ev.key === 'Enter') {
+        void guardarEnRanking();
+        return;
+      }
+      if (ev.key === 'Backspace') {
+        cursorLetra = Math.max(0, cursorLetra - 1);
+        refrescarLetras();
+        return;
+      }
+      const ch = ev.key.toUpperCase();
+      if (ch.length === 1 && ALFABETO_INICIALES.includes(ch)) {
+        letras[cursorLetra] = ch;
+        guardarUltimasIniciales(letras.join(''));
+        cursorLetra = Math.min(2, cursorLetra + 1);
+        sonido.tic();
+        refrescarLetras();
+      }
+    };
+    this.input.keyboard?.on('keydown', this.handlerTeclasIniciales);
+
+    const yBotones = yRankBox + 68;
+
+    // Fila 1: VER RANKING + COMPARTIR
+    const botonVerRanking = this.add
+      .rectangle(cx - 76, cy + yBotones, 144, 32, 0xb45309, 1)
+      .setStrokeStyle(2, 0xfde047, 1)
+      .setScrollFactor(0)
+      .setDepth(204)
+      .setInteractive({ useHandCursor: true });
+
+    const textoVerRanking = this.add
+      .text(cx - 76, cy + yBotones, '🏆 RANKING', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(205);
+
+    botonVerRanking.on('pointerdown', () => {
+      this.scene.start('EscenaRanking', {
+        inicialesDestacadas: sanearInicialesCliente(letras.join('')),
+      });
+    });
+
     const botonCompartir = this.add
-      .rectangle(cx, cy + yBotones, 236, 36, 0x0284c7, 1)
+      .rectangle(cx + 76, cy + yBotones, 144, 32, 0x0284c7, 1)
       .setStrokeStyle(2, 0x7dd3fc, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoCompartirBtn = this.add
-      .text(cx, cy + yBotones, 'COMPARTIR RESULTADO', {
+      .text(cx + 76, cy + yBotones, 'COMPARTIR', {
         fontFamily: 'monospace',
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
@@ -2667,23 +3004,23 @@ export class EscenaJuego extends Phaser.Scene {
     botonCompartir.on('pointerdown', () => {
       void compartirResultado(textoCompartir).then((res) => {
         if (!textoCompartirBtn.active) return;
-        if (res === 'copiado') textoCompartirBtn.setText('✓ ¡COPIADO AL PORTAPAPELES!');
-        else if (res === 'compartido') textoCompartirBtn.setText('✓ ¡COMPARTIDO!');
+        if (res === 'copiado') textoCompartirBtn.setText('✓ COPIADO');
+        else if (res === 'compartido') textoCompartirBtn.setText('✓ ENVIADO');
         this.time.delayedCall(2000, () => {
-          if (textoCompartirBtn.active) textoCompartirBtn.setText('COMPARTIR RESULTADO');
+          if (textoCompartirBtn.active) textoCompartirBtn.setText('COMPARTIR');
         });
       });
     });
 
     const botonReintentar = this.add
-      .rectangle(cx, cy + yBotones + 46, 236, 38, 0x16a34a, 1)
+      .rectangle(cx, cy + yBotones + 42, 296, 36, 0x16a34a, 1)
       .setStrokeStyle(2, 0x86efac, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoReintentar = this.add
-      .text(cx, cy + yBotones + 46, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
+      .text(cx, cy + yBotones + 42, victoria ? 'JUGAR DE NUEVO' : 'REINTENTAR', {
         fontFamily: 'monospace',
         fontSize: '13px',
         fontStyle: 'bold',
@@ -2701,14 +3038,14 @@ export class EscenaJuego extends Phaser.Scene {
     });
 
     const botonPersonajes = this.add
-      .rectangle(cx - 60, cy + yBotones + 92, 114, 32, 0x1e293b, 1)
+      .rectangle(cx - 76, cy + yBotones + 80, 144, 28, 0x1e293b, 1)
       .setStrokeStyle(1, 0x64748b, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoPersonajes = this.add
-      .text(cx - 60, cy + yBotones + 92, 'PERSONAJES', {
+      .text(cx - 76, cy + yBotones + 80, 'PERSONAJES', {
         fontFamily: 'monospace',
         fontSize: '10px',
         fontStyle: 'bold',
@@ -2721,14 +3058,14 @@ export class EscenaJuego extends Phaser.Scene {
     botonPersonajes.on('pointerdown', () => this.irASeleccion());
 
     const botonInicio = this.add
-      .rectangle(cx + 60, cy + yBotones + 92, 114, 32, 0x0f172a, 1)
+      .rectangle(cx + 76, cy + yBotones + 80, 144, 28, 0x0f172a, 1)
       .setStrokeStyle(1, 0x475569, 1)
       .setScrollFactor(0)
       .setDepth(204)
       .setInteractive({ useHandCursor: true });
 
     const textoInicio = this.add
-      .text(cx + 60, cy + yBotones + 92, 'INICIO', {
+      .text(cx + 76, cy + yBotones + 80, 'INICIO', {
         fontFamily: 'monospace',
         fontSize: '10px',
         fontStyle: 'bold',
@@ -2743,24 +3080,20 @@ export class EscenaJuego extends Phaser.Scene {
     });
 
     this.elementosFinPartida.push(
-      { objeto: cajaOliver, offsetY: yBloque + 16 },
-      { objeto: textoOliver, offsetY: yBloque + 16 },
-      { objeto: badgeRecord, offsetY: yBloque + 56 },
-      { objeto: resumen, offsetY: yBloque + 84 },
-      { objeto: botonCompartir, offsetY: yBotones },
-      { objeto: textoCompartirBtn, offsetY: yBotones },
-      { objeto: botonReintentar, offsetY: yBotones + 46 },
-      { objeto: textoReintentar, offsetY: yBotones + 46 },
-      { objeto: botonPersonajes, offsetX: -60, offsetY: yBotones + 92 },
-      { objeto: textoPersonajes, offsetX: -60, offsetY: yBotones + 92 },
-      { objeto: botonInicio, offsetX: 60, offsetY: yBotones + 92 },
-      { objeto: textoInicio, offsetX: 60, offsetY: yBotones + 92 }
+      { objeto: btnGuardarRank, offsetX: 68, offsetY: yRankBox + 2 },
+      { objeto: txtGuardarRank, offsetX: 68, offsetY: yRankBox + 2 },
+      { objeto: estadoGuardarRank, offsetX: 68, offsetY: yRankBox + 28 },
+      { objeto: botonVerRanking, offsetX: -76, offsetY: yBotones },
+      { objeto: textoVerRanking, offsetX: -76, offsetY: yBotones },
+      { objeto: botonCompartir, offsetX: 76, offsetY: yBotones },
+      { objeto: textoCompartirBtn, offsetX: 76, offsetY: yBotones },
+      { objeto: botonReintentar, offsetY: yBotones + 42 },
+      { objeto: textoReintentar, offsetY: yBotones + 42 },
+      { objeto: botonPersonajes, offsetX: -76, offsetY: yBotones + 80 },
+      { objeto: textoPersonajes, offsetX: -76, offsetY: yBotones + 80 },
+      { objeto: botonInicio, offsetX: 76, offsetY: yBotones + 80 },
+      { objeto: textoInicio, offsetX: 76, offsetY: yBotones + 80 }
     );
-
-    if (this.input.keyboard) {
-      this.input.keyboard.once('keydown-SPACE', this.reiniciarPartida, this);
-      this.input.keyboard.once('keydown-ENTER', this.reiniciarPartida, this);
-    }
   }
 
   private reiniciarPartida(): void {
@@ -2784,6 +3117,10 @@ export class EscenaJuego extends Phaser.Scene {
     if (this.handlerTeclasDebug) {
       this.input.keyboard?.off('keydown', this.handlerTeclasDebug);
       this.handlerTeclasDebug = undefined;
+    }
+    if (this.handlerTeclasIniciales) {
+      this.input.keyboard?.off('keydown', this.handlerTeclasIniciales);
+      this.handlerTeclasIniciales = undefined;
     }
     this.panelConfig?.destruir();
     this.sistemaArmas?.destruir();

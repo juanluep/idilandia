@@ -1,4 +1,13 @@
-/** Persistencia local de récords y partidas en localStorage (sin backend) */
+/** Persistencia local de récords personales, iniciales y partidas en localStorage */
+
+export interface PartidaPersonal {
+  iniciales: string;
+  personajeId: string;
+  tiempoS: number;
+  incidencias: number;
+  victoria: boolean;
+  fecha: string;
+}
 
 export interface ProgresoLocal {
   mejorTiempoS: number;
@@ -7,7 +16,9 @@ export interface ProgresoLocal {
   partidasJugadas: number;
   ultimoPersonajeId: string;
   ocultarIntro: boolean;
+  ultimasIniciales: string;
   victoriasPorPersonaje: Record<string, number>;
+  mejoresPartidas: PartidaPersonal[];
 }
 
 const CLAVE_STORAGE = 'la_actualizacion_progreso_v1';
@@ -19,13 +30,15 @@ const PROGRESO_DEFECTO: ProgresoLocal = {
   partidasJugadas: 0,
   ultimoPersonajeId: 'ruben',
   ocultarIntro: false,
+  ultimasIniciales: 'IDI',
   victoriasPorPersonaje: {},
+  mejoresPartidas: [],
 };
 
 export function cargarProgreso(): ProgresoLocal {
   try {
     const raw = window.localStorage.getItem(CLAVE_STORAGE);
-    if (!raw) return { ...PROGRESO_DEFECTO, victoriasPorPersonaje: {} };
+    if (!raw) return { ...PROGRESO_DEFECTO, victoriasPorPersonaje: {}, mejoresPartidas: [] };
     const parsed = JSON.parse(raw) as Partial<ProgresoLocal>;
     return {
       mejorTiempoS: Number(parsed.mejorTiempoS) || 0,
@@ -37,13 +50,20 @@ export function cargarProgreso(): ProgresoLocal {
           ? parsed.ultimoPersonajeId
           : 'ruben',
       ocultarIntro: Boolean(parsed.ocultarIntro),
+      ultimasIniciales:
+        typeof parsed.ultimasIniciales === 'string' && parsed.ultimasIniciales.length === 3
+          ? parsed.ultimasIniciales.toUpperCase()
+          : 'IDI',
       victoriasPorPersonaje:
         parsed.victoriasPorPersonaje && typeof parsed.victoriasPorPersonaje === 'object'
           ? { ...parsed.victoriasPorPersonaje }
           : {},
+      mejoresPartidas: Array.isArray(parsed.mejoresPartidas)
+        ? parsed.mejoresPartidas.slice(0, 5)
+        : [],
     };
   } catch {
-    return { ...PROGRESO_DEFECTO, victoriasPorPersonaje: {} };
+    return { ...PROGRESO_DEFECTO, victoriasPorPersonaje: {}, mejoresPartidas: [] };
   }
 }
 
@@ -57,6 +77,34 @@ export function guardarOcultarIntro(ocultar: boolean): void {
   const actual = cargarProgreso();
   actual.ocultarIntro = ocultar;
   guardarProgreso(actual);
+}
+
+export function guardarUltimasIniciales(iniciales: string): void {
+  const actual = cargarProgreso();
+  actual.ultimasIniciales = iniciales.toUpperCase().slice(0, 3).padEnd(3, 'A');
+  guardarProgreso(actual);
+}
+
+export function guardarPartidaPersonal(entrada: Omit<PartidaPersonal, 'fecha'>): ProgresoLocal {
+  const actual = cargarProgreso();
+  actual.ultimasIniciales = entrada.iniciales.toUpperCase().slice(0, 3).padEnd(3, 'A');
+
+  const nueva: PartidaPersonal = {
+    ...entrada,
+    iniciales: actual.ultimasIniciales,
+    fecha: new Date().toISOString(),
+  };
+
+  actual.mejoresPartidas = [...actual.mejoresPartidas, nueva]
+    .sort((a, b) => {
+      if (a.victoria !== b.victoria) return a.victoria ? -1 : 1;
+      if (b.tiempoS !== a.tiempoS) return b.tiempoS - a.tiempoS;
+      return b.incidencias - a.incidencias;
+    })
+    .slice(0, 5);
+
+  guardarProgreso(actual);
+  return actual;
 }
 
 export function registrarResultadoPartida(

@@ -19,4 +19,7 @@ else
   echo "auth_basic off;" > /etc/nginx/auth.conf
 fi
 
+# Arranca el micro-servicio interno de ranking global (persistido en /data/ranking.json)
+RANKING_PORT=3001 RANKING_FILE="${RANKING_FILE:-/data/ranking.json}" node /app/server/ranking.mjs &
+
 exec nginx -g "daemon off;"

@@ -40,6 +40,8 @@ export class EscenaInicio extends Phaser.Scene {
   private txtVerIntro!: Phaser.GameObjects.Text;
   private btnCatalogo!: Phaser.GameObjects.Rectangle;
   private txtCatalogo!: Phaser.GameObjects.Text;
+  private btnRanking!: Phaser.GameObjects.Rectangle;
+  private txtRanking!: Phaser.GameObjects.Text;
 
   private textoPie!: Phaser.GameObjects.Text;
   private faseAnim = 0;
@@ -91,7 +93,7 @@ export class EscenaInicio extends Phaser.Scene {
 
     // Botón ver vídeo de intro arriba izquierda
     this.btnVerIntro = this.add
-      .rectangle(0, 0, 74, 28, 0x0f172a, 0.9)
+      .rectangle(0, 0, 68, 28, 0x0f172a, 0.9)
       .setStrokeStyle(2, 0x38bdf8, 0.9)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
@@ -99,7 +101,7 @@ export class EscenaInicio extends Phaser.Scene {
     this.txtVerIntro = this.add
       .text(0, 0, '▶ INTRO', {
         fontFamily: 'monospace',
-        fontSize: '10px',
+        fontSize: '9.5px',
         fontStyle: 'bold',
         color: '#7dd3fc',
       })
@@ -110,9 +112,9 @@ export class EscenaInicio extends Phaser.Scene {
       this.scene.start('EscenaIntro', { destino: 'EscenaInicio' });
     });
 
-    // Botón Catálogo de personajes arriba centro
+    // Botón Catálogo de personajes arriba
     this.btnCatalogo = this.add
-      .rectangle(0, 0, 118, 28, 0x0f172a, 0.92)
+      .rectangle(0, 0, 96, 28, 0x0f172a, 0.92)
       .setStrokeStyle(2, 0xfde047, 0.95)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
@@ -120,7 +122,7 @@ export class EscenaInicio extends Phaser.Scene {
     this.txtCatalogo = this.add
       .text(0, 0, '📖 CATÁLOGO', {
         fontFamily: 'monospace',
-        fontSize: '10px',
+        fontSize: '9.5px',
         fontStyle: 'bold',
         color: '#fde047',
       })
@@ -130,6 +132,28 @@ export class EscenaInicio extends Phaser.Scene {
     this.btnCatalogo.on('pointerdown', () => {
       if (this.panelConfig.estaAbierto()) return;
       this.scene.start('EscenaCatalogo');
+    });
+
+    // Botón Ranking Top 5 Global arriba
+    this.btnRanking = this.add
+      .rectangle(0, 0, 96, 28, 0x0f172a, 0.92)
+      .setStrokeStyle(2, 0x4ade80, 0.95)
+      .setDepth(20)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtRanking = this.add
+      .text(0, 0, '🏆 RANKING', {
+        fontFamily: 'monospace',
+        fontSize: '9.5px',
+        fontStyle: 'bold',
+        color: '#86efac',
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
+
+    this.btnRanking.on('pointerdown', () => {
+      if (this.panelConfig.estaAbierto()) return;
+      this.scene.start('EscenaRanking');
     });
 
     // Botón configuración arriba derecha (música 8-bit, efectos e intro)
@@ -206,6 +230,7 @@ export class EscenaInicio extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ENTER', this.irASeleccion, this);
     this.input.keyboard?.on('keydown-SPACE', this.irASeleccion, this);
     this.input.keyboard?.on('keydown-C', this.irACatalogo, this);
+    this.input.keyboard?.on('keydown-R', this.irARanking, this);
 
     this.scale.on('resize', this.alRedimensionar, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.alCerrarEscena, this);
@@ -272,15 +297,22 @@ export class EscenaInicio extends Phaser.Scene {
     const yTop = margenes.arriba + 14;
     const yBottom = alto - margenes.abajo - 16;
 
-    // Botón ver intro arriba izquierda, catálogo centro y configuración arriba derecha
-    this.btnVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
-    this.txtVerIntro.setPosition(margenes.izquierda + 51, yTop + 16);
+    // Barra superior: ▶ INTRO | 📖 CATÁLOGO | 🏆 RANKING | ⚙
+    const xIzq = margenes.izquierda + 10;
+    const xDer = ancho - margenes.derecha - 10;
+    const yBarra = yTop + 16;
 
-    this.btnCatalogo.setPosition(centroX + 8, yTop + 16);
-    this.txtCatalogo.setPosition(centroX + 8, yTop + 16);
+    this.btnVerIntro.setPosition(xIzq + 34, yBarra);
+    this.txtVerIntro.setPosition(xIzq + 34, yBarra);
 
-    this.btnConfig.setPosition(ancho - margenes.derecha - 24, yTop + 16);
-    this.txtConfig.setPosition(ancho - margenes.derecha - 24, yTop + 16);
+    this.btnCatalogo.setPosition(xIzq + 122, yBarra);
+    this.txtCatalogo.setPosition(xIzq + 122, yBarra);
+
+    this.btnRanking.setPosition(xIzq + 226, yBarra);
+    this.txtRanking.setPosition(xIzq + 226, yBarra);
+
+    this.btnConfig.setPosition(xDer - 16, yBarra);
+    this.txtConfig.setPosition(xDer - 16, yBarra);
     this.panelConfig.actualizarDisposicion(ancho, alto);
 
     // Título principal
@@ -346,6 +378,11 @@ export class EscenaInicio extends Phaser.Scene {
     this.scene.start('EscenaCatalogo');
   }
 
+  private irARanking(): void {
+    if (this.panelConfig.estaAbierto()) return;
+    this.scene.start('EscenaRanking');
+  }
+
   private irASeleccion(): void {
     if (this.panelConfig.estaAbierto()) return;
     const progreso = cargarProgreso();
@@ -369,5 +406,6 @@ export class EscenaInicio extends Phaser.Scene {
     this.input.keyboard?.off('keydown-ENTER', this.irASeleccion, this);
     this.input.keyboard?.off('keydown-SPACE', this.irASeleccion, this);
     this.input.keyboard?.off('keydown-C', this.irACatalogo, this);
+    this.input.keyboard?.off('keydown-R', this.irARanking, this);
   }
 }
