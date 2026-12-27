@@ -8,7 +8,10 @@
     "colorSecundario": "#0284c7",
     "vida": 100,
     "velocidad": 95,
-    "posicionInicio": { "x": 705, "y": 258 },
+    "posicionInicio": {
+      "x": 705,
+      "y": 258
+    },
     "arma": {
       "nombre": "Pala de pádel",
       "tipo": "rebote",
@@ -25,7 +28,7 @@
       "Esto es brutal",
       "Canela pura",
       "Todo bien",
-      "Berdiblanco dias"
+      "Berdiblancos dias"
     ]
   },
   {
@@ -37,7 +40,10 @@
     "colorSecundario": "#2563eb",
     "vida": 120,
     "velocidad": 80,
-    "posicionInicio": { "x": 955, "y": 258 },
+    "posicionInicio": {
+      "x": 955,
+      "y": 258
+    },
     "arma": {
       "nombre": "Consultas SQL Server",
       "tipo": "area",
@@ -52,7 +58,8 @@
     },
     "frases": [
       "¿Eso qué es?",
-      "En 2015 César dijo que era así"
+      "En 2015 César dijo que era así",
+      "Yo trabajé en código máquina"
     ]
   },
   {
@@ -64,7 +71,10 @@
     "colorSecundario": "#d97706",
     "vida": 100,
     "velocidad": 95,
-    "posicionInicio": { "x": 505, "y": 724 },
+    "posicionInicio": {
+      "x": 505,
+      "y": 724
+    },
     "arma": {
       "nombre": "Montaditos",
       "tipo": "disparo",
@@ -79,7 +89,8 @@
     },
     "frases": [
       "Buenos días, compañero",
-      "Me voy al Rocío"
+      "Me voy al Rocío",
+      "El fin de semana, curre"
     ]
   },
   {
@@ -91,7 +102,10 @@
     "colorSecundario": "#16a34a",
     "vida": 90,
     "velocidad": 120,
-    "posicionInicio": { "x": 730, "y": 724 },
+    "posicionInicio": {
+      "x": 730,
+      "y": 724
+    },
     "arma": {
       "nombre": "Sprint",
       "tipo": "rastro",
@@ -105,7 +119,9 @@
       "efecto": "5 s de velocidad doble cada 20 s"
     },
     "frases": [
-      "El pueblo es muy chico"
+      "El pueblo es muy chico",
+      "Hoy estoy un poco dormido",
+      "Quiero Café"
     ]
   },
   {
@@ -117,7 +133,10 @@
     "colorSecundario": "#65a30d",
     "vida": 110,
     "velocidad": 85,
-    "posicionInicio": { "x": 280, "y": 1002 },
+    "posicionInicio": {
+      "x": 280,
+      "y": 1002
+    },
     "arma": {
       "nombre": "Aceitunas de Dos Hermanas",
       "tipo": "orbita",
@@ -133,7 +152,8 @@
     "frases": [
       "En Dos Hermanas se inventaron los buñuelos de bacalao",
       "¡La mayor exportadora de aceitunas!",
-      "Era un cabroncete"
+      "Era un cabroncete",
+      "Mañana no me molesteis"
     ]
   },
   {
@@ -145,7 +165,10 @@
     "colorSecundario": "#be123c",
     "vida": 100,
     "velocidad": 95,
-    "posicionInicio": { "x": 505, "y": 1002 },
+    "posicionInicio": {
+      "x": 505,
+      "y": 1002
+    },
     "arma": {
       "nombre": "Espumillón",
       "tipo": "orbita",
@@ -160,8 +183,8 @@
     },
     "frases": [
       "¡Ya es Navidad!",
-      "Odio a Dani Urgente",
-      "Hay señor Jesus",
+      "Dani Urgente llama de nuevo",
+      "Ay señor Jesus",
       "Balero me ha dicho esto ¿es verdad?"
     ]
   },
@@ -174,7 +197,10 @@
     "colorSecundario": "#7e22ce",
     "vida": 100,
     "velocidad": 90,
-    "posicionInicio": { "x": 730, "y": 1002 },
+    "posicionInicio": {
+      "x": 730,
+      "y": 1002
+    },
     "arma": {
       "nombre": "Robot de automatización",
       "tipo": "apoyo",
@@ -189,9 +215,10 @@
     },
     "frases": [
       "Ayer fue día de Blanco",
-      "Odio a Álex Cruzado",
+      "Otra vez el Almacén!!!",
       "Un asturiano con habre...",
-      "Trae kikos"
+      "Trae kikos",
+      "Como vaya a Montijo..."
     ]
   },
   {
@@ -203,7 +230,10 @@
     "colorSecundario": "#b91c1c",
     "vida": 100,
     "velocidad": 100,
-    "posicionInicio": { "x": 955, "y": 1002 },
+    "posicionInicio": {
+      "x": 955,
+      "y": 1002
+    },
     "arma": {
       "nombre": "Balón",
       "tipo": "rebote",
@@ -218,7 +248,8 @@
     },
     "frases": [
       "Este está to loco",
-      "El pobre está malito"
+      "El pobre está malito",
+      "¡¡Que Balero ha dicho queeeee!!!"
     ]
   },
   {
@@ -230,7 +261,10 @@
     "colorSecundario": "#9f1239",
     "vida": 100,
     "velocidad": 85,
-    "posicionInicio": { "x": 1455, "y": 585 },
+    "posicionInicio": {
+      "x": 1455,
+      "y": 585
+    },
     "arma": {
       "nombre": "Diagramas de Gantt",
       "tipo": "disparo",
@@ -246,7 +280,8 @@
     "frases": [
       "El Gantt",
       "¿Está el Gantt?",
-      "Actualizar el Gantt"
+      "Actualizar el Gantt",
+      "¡Buenos días!"
     ]
   },
   {
@@ -258,7 +293,10 @@
     "colorSecundario": "#475569",
     "vida": 130,
     "velocidad": 75,
-    "posicionInicio": { "x": 1645, "y": 998 },
+    "posicionInicio": {
+      "x": 1645,
+      "y": 998
+    },
     "arma": {
       "nombre": "Vapper",
       "tipo": "area_aleatoria",

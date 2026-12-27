@@ -1,17 +1,17 @@
 services:
-  la-actualizacion:
-    image: ${IMAGEN_DOCKER:-la-actualizacion:latest}
+  idilandia:
+    image: ${IMAGEN_DOCKER:-idilandia:latest}
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: la-actualizacion
+    container_name: idilandia
     restart: unless-stopped
     expose:
       - "80"
     environment:
       TZ: Europe/Madrid
-      BASIC_AUTH_USER: "${BASIC_AUTH_USER:-idilandia}"
-      BASIC_AUTH_PASS: "${BASIC_AUTH_PASS:-actualizacion2026}"
+      # BASIC_AUTH_USER: "${BASIC_AUTH_USER:-idilandia}"
+      # BASIC_AUTH_PASS: "${BASIC_AUTH_PASS:-actualizacion2026}"
     networks:
       - traefik_net
     labels:
@@ -23,7 +23,7 @@ services:
       - "traefik.http.routers.la-actualizacion.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
       - "traefik.http.services.la-actualizacion.loadbalancer.server.port=80"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/robots.txt >/dev/null 2>&1 || exit 1"]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1/robots.txt >/dev/null 2>&1 || exit 1" ]
       interval: 30s
       timeout: 5s
       retries: 3

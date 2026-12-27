@@ -67,8 +67,8 @@ const PASOS_HISTORIA: PasoHistoria[] = [
   { duracionMs: 3400, camInicioX: 720, camInicioY: 340, camFinX: 1020, camFinY: 360, corte: true, fase: 'calma', colorTexto: '#f8fafc', tamanoTexto: '12px' },
   // 2: Barrido completo por Enrique, Juan, Vicky, Eduardo, Juanlu y Pablo
   { duracionMs: 4200, camInicioX: 330, camInicioY: 740, camFinX: 870, camFinY: 740, corte: true, fase: 'calma', colorTexto: '#e0f2fe', tamanoTexto: '12px' },
-  // 3: Despachos de Oliver y César (ambos completos horizontal y verticalmente)
-  { duracionMs: 3400, camInicioX: 1540, camInicioY: 740, camFinX: 1565, camFinY: 740, corte: true, fase: 'tension', colorTexto: '#fde68a', tamanoTexto: '12px' },
+  // 3: Despachos de Oliver y César (ambos completos desde el primer instante)
+  { duracionMs: 3400, camInicioX: 1470, camInicioY: 740, camFinX: 1620, camFinY: 740, corte: true, fase: 'tension', colorTexto: '#fde68a', tamanoTexto: '12px' },
   // 4: Rack de InNube v2026.13 con Mike, Quino y el elefante silencioso
   { duracionMs: 3000, camInicioX: 1050, camInicioY: 360, camFinX: 1100, camFinY: 380, corte: true, fase: 'rack', colorTexto: '#fb923c', tamanoTexto: '13px' },
   // 5: El equipo abajo en silencio tenso («y aún no ha pasado nada...»)
