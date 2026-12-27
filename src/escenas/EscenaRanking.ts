@@ -33,7 +33,7 @@ export class EscenaRanking extends Phaser.Scene {
   // Bloque Top 5 Global
   private marcoGlobal!: Phaser.GameObjects.Graphics;
   private tituloGlobal!: Phaser.GameObjects.Text;
-  private cabeceraGlobal!: Phaser.GameObjects.Text;
+  private colsCabeceraGlobal: Phaser.GameObjects.Text[] = [];
   private estadoGlobal!: Phaser.GameObjects.Text;
   private objetosFilasGlobal: Phaser.GameObjects.GameObject[] = [];
 
@@ -41,7 +41,7 @@ export class EscenaRanking extends Phaser.Scene {
   private marcoPersonal!: Phaser.GameObjects.Graphics;
   private tituloPersonal!: Phaser.GameObjects.Text;
   private resumenPersonal!: Phaser.GameObjects.Text;
-  private cabeceraPersonal!: Phaser.GameObjects.Text;
+  private colsCabeceraPersonal: Phaser.GameObjects.Text[] = [];
   private objetosFilasPersonal: Phaser.GameObjects.GameObject[] = [];
 
   // Botón inferior
@@ -189,15 +189,20 @@ export class EscenaRanking extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
-    this.cabeceraGlobal = this.add
-      .text(0, 0, '#   INI     PERSONAJE         TIEMPO     INC.', {
-        fontFamily: 'monospace',
-        fontSize: '8.5px',
-        fontStyle: 'bold',
-        color: '#94a3b8',
-      })
-      .setOrigin(0.5)
-      .setDepth(12);
+    const estiloCol: Phaser.Types.GameObjects.Text.TextStyle = {
+      fontFamily: 'monospace',
+      fontSize: '8.5px',
+      fontStyle: 'bold',
+      color: '#94a3b8',
+    };
+
+    this.colsCabeceraGlobal = [
+      this.add.text(0, 0, '#', estiloCol).setOrigin(0, 0.5).setDepth(12),
+      this.add.text(0, 0, 'INI', estiloCol).setOrigin(0, 0.5).setDepth(12),
+      this.add.text(0, 0, 'PERSONAJE', estiloCol).setOrigin(0, 0.5).setDepth(12),
+      this.add.text(0, 0, 'TIEMPO', estiloCol).setOrigin(1, 0.5).setDepth(12),
+      this.add.text(0, 0, 'INC.', estiloCol).setOrigin(1, 0.5).setDepth(12),
+    ];
 
     this.estadoGlobal = this.add
       .text(0, 0, 'Cargando clasificación global...', {
@@ -232,15 +237,13 @@ export class EscenaRanking extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
-    this.cabeceraPersonal = this.add
-      .text(0, 0, 'TUS MEJORES PARTIDAS GUARDADAS', {
-        fontFamily: 'monospace',
-        fontSize: '8.5px',
-        fontStyle: 'bold',
-        color: '#94a3b8',
-      })
-      .setOrigin(0.5)
-      .setDepth(12);
+    this.colsCabeceraPersonal = [
+      this.add.text(0, 0, '#', estiloCol).setOrigin(0, 0.5).setDepth(12),
+      this.add.text(0, 0, 'INI', estiloCol).setOrigin(0, 0.5).setDepth(12),
+      this.add.text(0, 0, 'PERSONAJE', estiloCol).setOrigin(0, 0.5).setDepth(12),
+      this.add.text(0, 0, 'TIEMPO', estiloCol).setOrigin(1, 0.5).setDepth(12),
+      this.add.text(0, 0, 'INC.', estiloCol).setOrigin(1, 0.5).setDepth(12),
+    ];
 
     // Botón inferior
     this.btnJugar = this.add
@@ -300,6 +303,37 @@ export class EscenaRanking extends Phaser.Scene {
     g.fillRect(x + 2, y + 2, w - 4, h - 4);
   }
 
+  private obtenerColumnasTabla(ancho: number): {
+    xPos: number;
+    xIni: number;
+    xIcono: number;
+    xNombre: number;
+    xTiempo: number;
+    xInc: number;
+  } {
+    return {
+      xPos: 26,
+      xIni: 56,
+      xIcono: 102,
+      xNombre: 118,
+      xTiempo: ancho - 74,
+      xInc: ancho - 24,
+    };
+  }
+
+  private posicionarCabeceraColumnas(
+    columnas: Phaser.GameObjects.Text[],
+    ancho: number,
+    y: number
+  ): void {
+    const c = this.obtenerColumnasTabla(ancho);
+    columnas[0]?.setPosition(c.xPos, y);
+    columnas[1]?.setPosition(c.xIni, y);
+    columnas[2]?.setPosition(c.xIcono - 6, y);
+    columnas[3]?.setPosition(c.xTiempo, y);
+    columnas[4]?.setPosition(c.xInc, y);
+  }
+
   private actualizarDisposicion(ancho: number, alto: number): void {
     const margenes = obtenerMargenesSeguros(ancho, this.game.canvas);
     const cx = Math.round(ancho / 2);
@@ -349,7 +383,7 @@ export class EscenaRanking extends Phaser.Scene {
       0xf59e0b
     );
     this.tituloGlobal.setPosition(cx, this.yGlobalTop + 16);
-    this.cabeceraGlobal.setPosition(cx, this.yGlobalTop + 34);
+    this.posicionarCabeceraColumnas(this.colsCabeceraGlobal, ancho, this.yGlobalTop + 34);
     this.estadoGlobal.setPosition(cx, this.yGlobalTop + hGlobal - 14);
 
     this.yPersonalTop = this.yGlobalTop + hGlobal + 10;
@@ -364,7 +398,7 @@ export class EscenaRanking extends Phaser.Scene {
     );
     this.tituloPersonal.setPosition(cx, this.yPersonalTop + 16);
     this.resumenPersonal.setPosition(cx, this.yPersonalTop + 44);
-    this.cabeceraPersonal.setPosition(cx, this.yPersonalTop + 72);
+    this.posicionarCabeceraColumnas(this.colsCabeceraPersonal, ancho, this.yPersonalTop + 72);
 
     this.redibujarFilasGlobal();
     this.redibujarFilasPersonal();
@@ -401,6 +435,7 @@ export class EscenaRanking extends Phaser.Scene {
     }
 
     const coloresMedalla = ['#fde047', '#e2e8f0', '#fb923c', '#7dd3fc', '#94a3b8'];
+    const cols = this.obtenerColumnasTabla(ancho);
 
     this.top5Global.slice(0, 5).forEach((reg, idx) => {
       const yFila = this.yGlobalTop + 60 + idx * 32;
@@ -412,9 +447,9 @@ export class EscenaRanking extends Phaser.Scene {
         .setStrokeStyle(1, destacado ? 0x38bdf8 : idx === 0 ? 0xf59e0b : 0x334155, 1)
         .setDepth(12);
 
-      const medalla = idx === 0 ? '1º' : idx === 1 ? '2º' : idx === 2 ? '3º' : `${idx + 1}º`;
+      const medalla = `${idx + 1}º`;
       const txtPos = this.add
-        .text(26, yFila, medalla, {
+        .text(cols.xPos, yFila, medalla, {
           fontFamily: 'monospace',
           fontSize: '11px',
           fontStyle: 'bold',
@@ -424,7 +459,7 @@ export class EscenaRanking extends Phaser.Scene {
         .setDepth(13);
 
       const txtIni = this.add
-        .text(56, yFila, reg.iniciales, {
+        .text(cols.xIni, yFila, reg.iniciales, {
           fontFamily: 'monospace',
           fontSize: '12px',
           fontStyle: 'bold',
@@ -436,14 +471,14 @@ export class EscenaRanking extends Phaser.Scene {
       const p = mapaPersonajes.get(reg.personajeId);
       const claveTex = `sprite_${reg.personajeId}`;
       if (this.textures.exists(claveTex)) {
-        const mini = this.add.image(102, yFila, claveTex).setOrigin(0.5).setDepth(13);
+        const mini = this.add.image(cols.xIcono, yFila, claveTex).setOrigin(0.5).setDepth(13);
         mini.setScale(22 / mini.height);
         this.objetosFilasGlobal.push(mini);
       }
 
       const nombreComp = (p?.nombre ?? reg.personajeId).slice(0, 8);
       const txtComp = this.add
-        .text(116, yFila, nombreComp, {
+        .text(cols.xNombre, yFila, nombreComp, {
           fontFamily: 'monospace',
           fontSize: '9.5px',
           color: '#e2e8f0',
@@ -453,7 +488,7 @@ export class EscenaRanking extends Phaser.Scene {
 
       const tiempoTxt = `${reg.victoria ? '★' : ''}${formatearTiempo(reg.tiempoS)}`;
       const txtTiempo = this.add
-        .text(ancho - 82, yFila, tiempoTxt, {
+        .text(cols.xTiempo, yFila, tiempoTxt, {
           fontFamily: 'monospace',
           fontSize: '10.5px',
           fontStyle: 'bold',
@@ -463,7 +498,7 @@ export class EscenaRanking extends Phaser.Scene {
         .setDepth(13);
 
       const txtInc = this.add
-        .text(ancho - 24, yFila, `${reg.incidencias}`, {
+        .text(cols.xInc, yFila, `${reg.incidencias}`, {
           fontFamily: 'monospace',
           fontSize: '10.5px',
           fontStyle: 'bold',
@@ -517,31 +552,75 @@ export class EscenaRanking extends Phaser.Scene {
       return;
     }
 
+    const cols = this.obtenerColumnasTabla(ancho);
+
     lista.forEach((item, idx) => {
-      const yFila = this.yPersonalTop + 94 + idx * 25;
+      const yFila = this.yPersonalTop + 96 + idx * 27;
       const fondo = this.add
-        .rectangle(cx, yFila, ancho - 36, 22, 0x1e293b, 0.85)
+        .rectangle(cx, yFila, ancho - 36, 24, 0x1e293b, 0.88)
         .setStrokeStyle(1, 0x334155, 1)
         .setDepth(12);
 
       const p = mapaPersonajes.get(item.personajeId);
       const nom = (p?.nombre ?? item.personajeId).slice(0, 8);
-      const linea = this.add
-        .text(
-          cx,
-          yFila,
-          `${idx + 1}. ${item.iniciales} · ${nom.padEnd(8, ' ')} · ${item.victoria ? '★' : ''}${formatearTiempo(item.tiempoS)} · ${item.incidencias} inc.`,
-          {
-            fontFamily: 'monospace',
-            fontSize: '9.5px',
-            fontStyle: 'bold',
-            color: item.victoria ? '#86efac' : '#e2e8f0',
-          }
-        )
-        .setOrigin(0.5)
+
+      const txtPos = this.add
+        .text(cols.xPos, yFila, `${idx + 1}º`, {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: idx === 0 ? '#4ade80' : '#94a3b8',
+        })
+        .setOrigin(0, 0.5)
         .setDepth(13);
 
-      this.objetosFilasPersonal.push(fondo, linea);
+      const txtIni = this.add
+        .text(cols.xIni, yFila, item.iniciales, {
+          fontFamily: 'monospace',
+          fontSize: '10.5px',
+          fontStyle: 'bold',
+          color: '#fde047',
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(13);
+
+      const claveTex = `sprite_${item.personajeId}`;
+      if (this.textures.exists(claveTex)) {
+        const mini = this.add.image(cols.xIcono, yFila, claveTex).setOrigin(0.5).setDepth(13);
+        mini.setScale(19 / mini.height);
+        this.objetosFilasPersonal.push(mini);
+      }
+
+      const txtComp = this.add
+        .text(cols.xNombre, yFila, nom, {
+          fontFamily: 'monospace',
+          fontSize: '9.5px',
+          color: '#e2e8f0',
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(13);
+
+      const txtTiempo = this.add
+        .text(cols.xTiempo, yFila, `${item.victoria ? '★' : ''}${formatearTiempo(item.tiempoS)}`, {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: item.victoria ? '#4ade80' : '#7dd3fc',
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(13);
+
+      const txtInc = this.add
+        .text(cols.xInc, yFila, `${item.incidencias}`, {
+          fontFamily: 'monospace',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fca5a5',
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(13);
+
+      this.objetosFilasPersonal.push(fondo, txtPos, txtIni, txtComp, txtTiempo, txtInc);
     });
   }
 
