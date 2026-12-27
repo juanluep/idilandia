@@ -40,5 +40,19 @@
       "minTareas": 4,
       "texto": "¡Gantt impecable! Casi me emociono."
     }
-  ]
+  ],
+  "frasesUrgenciaJefes": {
+    "oliver": [
+      "¡Deja todo y actualiza el Gantt!",
+      "Esto es prioritario para ya mismo",
+      "¿Tienes cinco minutitos urgentes?",
+      "Me lo acaba de pedir Dirección"
+    ],
+    "cesar": [
+      "¡Deja todo y haz esto ahora mismo!",
+      "Esto era para ayer, compañero",
+      "Prioridad absoluta, confía en mí",
+      "Cambia de tarea que esto arde"
+    ]
+  }
 }

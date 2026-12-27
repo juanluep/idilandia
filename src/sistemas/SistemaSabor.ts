@@ -1,10 +1,20 @@
 import Phaser from 'phaser';
+import datosTextosRaw from '../data/textos.json';
 import type {
   DatosEquilibrio,
   DatosOficina,
   TipoActualizacionInNube,
 } from '../tipos';
 import { sonido } from '../utils/sonido';
+
+interface TextosUrgenciaJefes {
+  frasesUrgenciaJefes?: {
+    oliver?: string[];
+    cesar?: string[];
+  };
+}
+
+const textosUrgencia = datosTextosRaw as TextosUrgenciaJefes;
 
 export interface EstadoGanttUI {
   recogidos: number;
@@ -50,11 +60,12 @@ interface RelojPickup {
 
 interface InterrupcionActiva {
   jefeId: 'oliver' | 'cesar';
+  nubeCont: Phaser.GameObjects.Container;
+  nubeGraficos: Phaser.GameObjects.Graphics;
   spriteJefe: Phaser.GameObjects.Image;
-  puertaX: number;
-  puertaY: number;
-  objetivoJefeX: number;
   bocadilloCont: Phaser.GameObjects.Container;
+  faseFlote: number;
+  ladoOffset: number;
   zonaX: number;
   zonaY: number;
   zonaGraficos: Phaser.GameObjects.Graphics;
@@ -92,9 +103,9 @@ const ORDEN_ACTUALIZACIONES: Array<{ tipo: TipoActualizacionInNube; titulo: stri
   },
 ];
 
-const FRASES_JEFE: Record<'oliver' | 'cesar', string[]> = {
-  oliver: ['Actualizar el Gantt', '¿Está el Gantt?', 'Deja todo y haz esto'],
-  cesar: ['Deja todo y haz esto', 'Porque yo lo digo', 'Esto era para ayer'],
+const FRASES_JEFE_RESPALDO: Record<'oliver' | 'cesar', string[]> = {
+  oliver: ['¡Deja todo y actualiza el Gantt!', 'Esto es prioritario para ya mismo'],
+  cesar: ['¡Deja todo y haz esto ahora mismo!', 'Esto era para ayer, compañero'],
 };
 
 /**
@@ -400,28 +411,96 @@ export class SistemaSabor {
     return this.alternadorJefe === 0 ? 'oliver' : 'cesar';
   }
 
+  private obtenerFraseUrgenciaJefe(jefeId: 'oliver' | 'cesar'): string {
+    const personalizadas = textosUrgencia.frasesUrgenciaJefes?.[jefeId];
+    const lista =
+      personalizadas && personalizadas.length > 0
+        ? personalizadas
+        : FRASES_JEFE_RESPALDO[jefeId];
+    return Phaser.Utils.Array.GetRandom(lista);
+  }
+
+  private dibujarNubeJefe(g: Phaser.GameObjects.Graphics, jefeId: 'oliver' | 'cesar'): void {
+    g.clear();
+    const colorBorde = jefeId === 'oliver' ? 0xf59e0b : 0x38bdf8;
+    const colorSombra = jefeId === 'oliver' ? 0xfef3c7 : 0xe0f2fe;
+
+    // Estela de vaporcito debajo de la nube
+    g.fillStyle(0xffffff, 0.55);
+    g.fillCircle(-12, 16, 6);
+    g.fillCircle(10, 18, 5);
+    g.fillCircle(0, 22, 4);
+
+    // Contorno pixelado/suave de la nube
+    g.fillStyle(0x0f172a, 0.85);
+    g.fillCircle(-28, 2, 15);
+    g.fillCircle(-10, -4, 19);
+    g.fillCircle(12, -4, 19);
+    g.fillCircle(28, 2, 15);
+    g.fillRoundedRect(-30, -2, 60, 17, 7);
+
+    // Borde de color (ámbar Oliver / azul César)
+    g.fillStyle(colorBorde, 0.9);
+    g.fillCircle(-28, 2, 13);
+    g.fillCircle(-10, -4, 17);
+    g.fillCircle(12, -4, 17);
+    g.fillCircle(28, 2, 13);
+    g.fillRoundedRect(-28, 0, 56, 13, 6);
+
+    // Relleno blanco esponjoso
+    g.fillStyle(0xffffff, 0.96);
+    g.fillCircle(-26, 1, 11);
+    g.fillCircle(-10, -5, 15);
+    g.fillCircle(11, -5, 15);
+    g.fillCircle(26, 1, 11);
+    g.fillRoundedRect(-26, -2, 52, 12, 5);
+
+    // Sombra inferior suave dentro de la nube
+    g.fillStyle(colorSombra, 0.85);
+    g.fillRoundedRect(-24, 4, 48, 5, 3);
+  }
+
   public iniciarInterrupcionJefe(tiempoPartidaMs: number): void {
     if (this.interrupcion) return;
 
     const cfg = this.ctx.equilibrio.interrupcionesJefes;
     const jefeId = this.elegirJefeInterruptor();
-    const puertaX = 1312;
-    const puertaY = jefeId === 'oliver' ? 598 : 845;
-    const objetivoJefeX = 1218;
-
     const escena = this.ctx.escena;
+    const jugador = this.ctx.obtenerJugador();
+
+    const ladoOffset = jugador.x > this.ctx.oficina.ancho - 240 ? -68 : 68;
+    const inicioX = Phaser.Math.Clamp(jugador.x + ladoOffset, 70, this.ctx.oficina.ancho - 70);
+    const inicioY = Phaser.Math.Clamp(jugador.y - 78, 120, this.ctx.oficina.alto - 80);
+
     const claveSprite = escena.textures.exists(`sprite_${jefeId}`)
       ? `sprite_${jefeId}`
       : `jugador_${this.ctx.personajeJugadorId}`;
 
-    const spriteJefe = escena.add
-      .image(puertaX, puertaY, claveSprite)
-      .setOrigin(0.5, 0.96)
-      .setDepth(24);
-    spriteJefe.setScale(94 / spriteJefe.height);
-    spriteJefe.setFlipX(true);
+    // Nube flotante con el jefe encima persiguiendo al jugador esté donde esté
+    const nubeGraficos = escena.add.graphics();
+    this.dibujarNubeJefe(nubeGraficos, jefeId);
 
-    const frase = Phaser.Utils.Array.GetRandom(FRASES_JEFE[jefeId]);
+    const spriteJefe = escena.add
+      .image(0, 2, claveSprite)
+      .setOrigin(0.5, 0.94);
+    spriteJefe.setScale(80 / spriteJefe.height);
+    spriteJefe.setFlipX(ladoOffset > 0);
+
+    const nubeCont = escena.add
+      .container(inicioX, inicioY, [nubeGraficos, spriteJefe])
+      .setDepth(72)
+      .setScale(0.25)
+      .setAlpha(0);
+
+    escena.tweens.add({
+      targets: nubeCont,
+      scale: 1,
+      alpha: 0.96,
+      duration: 280,
+      ease: 'Back.Out',
+    });
+
+    const frase = this.obtenerFraseUrgenciaJefe(jefeId);
     const bFondo = escena.add.graphics();
     const bTexto = escena.add
       .text(0, 0, '', {
@@ -430,17 +509,16 @@ export class SistemaSabor {
         fontStyle: 'bold',
         color: '#0f172a',
         align: 'center',
-        wordWrap: { width: 155 },
+        wordWrap: { width: 165 },
       })
       .setOrigin(0.5, 0.5);
-    this.ctx.dibujarBocadillo(bFondo, bTexto, frase, 0xfef3c7);
+    this.ctx.dibujarBocadillo(bFondo, bTexto, frase, jefeId === 'oliver' ? 0xfef3c7 : 0xe0f2fe);
 
     const bocadilloCont = escena.add
-      .container(puertaX, puertaY - 98, [bFondo, bTexto])
+      .container(inicioX, inicioY - 90, [bFondo, bTexto])
       .setDepth(76);
 
     // Objetivo urgente cercano y siempre alcanzable en 8 s
-    const jugador = this.ctx.obtenerJugador();
     const puntoUrgente =
       this.buscarPuntoTransitable(jugador.x, jugador.y, 140, 235) ?? {
         x: Phaser.Math.Clamp(jugador.x + 120, 80, 1240),
@@ -480,11 +558,12 @@ export class SistemaSabor {
 
     this.interrupcion = {
       jefeId,
+      nubeCont,
+      nubeGraficos,
       spriteJefe,
-      puertaX,
-      puertaY,
-      objetivoJefeX,
       bocadilloCont,
+      faseFlote: 0,
+      ladoOffset,
       zonaX: puntoUrgente.x,
       zonaY: puntoUrgente.y,
       zonaGraficos,
@@ -510,22 +589,45 @@ export class SistemaSabor {
 
     const intr = this.interrupcion;
     const dt = deltaMs / 1000;
+    intr.faseFlote += dt * 4.5;
 
     if (intr.retirandose) {
-      intr.spriteJefe.setFlipX(false);
-      intr.spriteJefe.x = Phaser.Math.Linear(intr.spriteJefe.x, intr.puertaX + 20, 4 * dt);
-      intr.bocadilloCont.setPosition(intr.spriteJefe.x, intr.spriteJefe.y - 98);
+      // Desvanecerse flotando hacia arriba en la nube
+      intr.nubeCont.y -= 42 * dt;
+      const resto = Math.max(0, (intr.retiroFinMs - tiempoPartidaMs) / 900);
+      intr.nubeCont.setAlpha(resto);
+      intr.bocadilloCont.setPosition(intr.nubeCont.x, intr.nubeCont.y - 90).setAlpha(resto);
       if (tiempoPartidaMs >= intr.retiroFinMs) {
-        intr.spriteJefe.destroy();
+        intr.nubeCont.destroy();
         intr.bocadilloCont.destroy();
         this.interrupcion = undefined;
       }
       return;
     }
 
-    // El jefe asoma desde su puerta hacia el pasillo
-    intr.spriteJefe.x = Phaser.Math.Linear(intr.spriteJefe.x, intr.objetivoJefeX, 4 * dt);
-    intr.bocadilloCont.setPosition(intr.spriteJefe.x, intr.spriteJefe.y - 98);
+    // Seguir suavemente al jugador esté donde esté en su nube flotante
+    const jugador = this.ctx.obtenerJugador();
+    if (jugador.x > this.ctx.oficina.ancho - 200) {
+      intr.ladoOffset = -68;
+    } else if (jugador.x < 200) {
+      intr.ladoOffset = 68;
+    }
+
+    const destinoX = Phaser.Math.Clamp(
+      jugador.x + intr.ladoOffset,
+      70,
+      this.ctx.oficina.ancho - 70
+    );
+    const destinoY = Phaser.Math.Clamp(
+      jugador.y - 78 + Math.sin(intr.faseFlote) * 6,
+      110,
+      this.ctx.oficina.alto - 80
+    );
+
+    intr.nubeCont.x = Phaser.Math.Linear(intr.nubeCont.x, destinoX, Math.min(1, 5.2 * dt));
+    intr.nubeCont.y = Phaser.Math.Linear(intr.nubeCont.y, destinoY, Math.min(1, 5.2 * dt));
+    intr.spriteJefe.setFlipX(intr.nubeCont.x > jugador.x);
+    intr.bocadilloCont.setPosition(intr.nubeCont.x, intr.nubeCont.y - 90);
 
     // Dibujar objetivo urgente pulsante
     const restanteMs = intr.expiraEnMs - tiempoPartidaMs;
@@ -543,7 +645,6 @@ export class SistemaSabor {
 
     this.actualizarIndicadorBorde(intr.flecha, intr.zonaX, intr.zonaY, `¡URGENTE! ${restanteS}s`);
 
-    const jugador = this.ctx.obtenerJugador();
     const dist = Phaser.Math.Distance.Between(jugador.x, jugador.y - 16, intr.zonaX, intr.zonaY);
 
     if (dist <= 40) {
@@ -569,7 +670,7 @@ export class SistemaSabor {
     this.interrupcion.zonaTexto.destroy();
     this.interrupcion.flecha.destroy();
     this.interrupcion.retirandose = true;
-    this.interrupcion.retiroFinMs = tiempoPartidaMs + 1100;
+    this.interrupcion.retiroFinMs = tiempoPartidaMs + 900;
   }
 
   private actualizarSecundarios(tiempoPartidaMs: number, deltaMs: number): void {
@@ -812,7 +913,7 @@ export class SistemaSabor {
     }
     this.relojesEnSuelo = [];
     if (this.interrupcion) {
-      this.interrupcion.spriteJefe.destroy();
+      this.interrupcion.nubeCont.destroy();
       this.interrupcion.bocadilloCont.destroy();
       this.interrupcion.zonaGraficos.destroy();
       this.interrupcion.zonaTexto.destroy();
