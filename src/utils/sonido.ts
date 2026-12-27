@@ -312,6 +312,16 @@ class GestorSonido {
     this.temporizadorMusica = window.setInterval(() => this.programarMusica(), 60);
   }
 
+  public pausarMusicaTemporal(): void {
+    this.detenerSecuenciador();
+  }
+
+  public reanudarMusicaTemporal(): void {
+    if (this.musicaActiva && !this.paginaOculta) {
+      this.iniciarMusica();
+    }
+  }
+
   private detenerSecuenciador(): void {
     if (this.temporizadorMusica !== null) {
       window.clearInterval(this.temporizadorMusica);

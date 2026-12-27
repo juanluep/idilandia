@@ -5,6 +5,7 @@ dist
 .env
 .DS_Store
 assets/originales
+video-trailer
 PROMPT_La_Actualizacion.md
 DESPLIEGUE.md
 docker-compose.yml

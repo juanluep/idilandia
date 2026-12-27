@@ -3,6 +3,7 @@ import { crearTexturaFachadaOficina } from '../utils/decoracionOficina';
 import { PanelConfiguracion } from '../utils/panelConfiguracion';
 import { obtenerMargenesSeguros } from '../utils/pantalla';
 import { cargarProgreso, formatearTiempo } from '../utils/progreso';
+import { abrirReproductorTrailer, estaReproductorTrailerAbierto } from '../utils/reproductorTrailer';
 
 interface CopoNieve {
   obj: Phaser.GameObjects.Rectangle;
@@ -42,6 +43,8 @@ export class EscenaInicio extends Phaser.Scene {
   private txtCatalogo!: Phaser.GameObjects.Text;
   private btnRanking!: Phaser.GameObjects.Rectangle;
   private txtRanking!: Phaser.GameObjects.Text;
+  private btnTrailer!: Phaser.GameObjects.Rectangle;
+  private txtTrailer!: Phaser.GameObjects.Text;
 
   private textoPie!: Phaser.GameObjects.Text;
   private faseAnim = 0;
@@ -152,8 +155,30 @@ export class EscenaInicio extends Phaser.Scene {
       .setDepth(21);
 
     this.btnRanking.on('pointerdown', () => {
-      if (this.panelConfig.estaAbierto()) return;
+      if (this.panelConfig.estaAbierto() || estaReproductorTrailerAbierto()) return;
       this.scene.start('EscenaRanking');
+    });
+
+    // Botón Tráiler oficial (MP4 de presentación y descarga para WhatsApp)
+    this.btnTrailer = this.add
+      .rectangle(0, 0, 168, 28, 0x7f1d1d, 0.94)
+      .setStrokeStyle(2, 0xfde047, 0.95)
+      .setDepth(20)
+      .setInteractive({ useHandCursor: true });
+
+    this.txtTrailer = this.add
+      .text(0, 0, '🎬 VER TRÁILER MP4', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
+
+    this.btnTrailer.on('pointerdown', () => {
+      if (this.panelConfig.estaAbierto() || estaReproductorTrailerAbierto()) return;
+      abrirReproductorTrailer();
     });
 
     // Botón configuración arriba derecha (música 8-bit, efectos e intro)
@@ -231,6 +256,7 @@ export class EscenaInicio extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', this.irASeleccion, this);
     this.input.keyboard?.on('keydown-C', this.irACatalogo, this);
     this.input.keyboard?.on('keydown-R', this.irARanking, this);
+    this.input.keyboard?.on('keydown-T', this.abrirTrailer, this);
 
     this.scale.on('resize', this.alRedimensionar, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.alCerrarEscena, this);
@@ -324,6 +350,11 @@ export class EscenaInicio extends Phaser.Scene {
     this.textoSubtitulo.setPosition(centroX, yTituloPanel + 52);
     this.textoEtiqueta.setPosition(centroX, yTituloPanel + 70);
 
+    // Botón Tráiler MP4 bajo el título sobre el cielo nocturno
+    const yTrailer = yTituloPanel + hTitulo + 24;
+    this.btnTrailer.setPosition(centroX, yTrailer);
+    this.txtTrailer.setPosition(centroX, yTrailer);
+
     // Pie y botón JUGAR abajo
     this.textoPie.setPosition(centroX, yBottom - 4);
     const hBtn = 48;
@@ -373,18 +404,23 @@ export class EscenaInicio extends Phaser.Scene {
     }
   }
 
+  private abrirTrailer(): void {
+    if (this.panelConfig.estaAbierto() || estaReproductorTrailerAbierto()) return;
+    abrirReproductorTrailer();
+  }
+
   private irACatalogo(): void {
-    if (this.panelConfig.estaAbierto()) return;
+    if (this.panelConfig.estaAbierto() || estaReproductorTrailerAbierto()) return;
     this.scene.start('EscenaCatalogo');
   }
 
   private irARanking(): void {
-    if (this.panelConfig.estaAbierto()) return;
+    if (this.panelConfig.estaAbierto() || estaReproductorTrailerAbierto()) return;
     this.scene.start('EscenaRanking');
   }
 
   private irASeleccion(): void {
-    if (this.panelConfig.estaAbierto()) return;
+    if (this.panelConfig.estaAbierto() || estaReproductorTrailerAbierto()) return;
     const progreso = cargarProgreso();
     if (!progreso.ocultarIntro) {
       this.scene.start('EscenaIntro', { destino: 'EscenaSeleccion' });
@@ -407,5 +443,6 @@ export class EscenaInicio extends Phaser.Scene {
     this.input.keyboard?.off('keydown-SPACE', this.irASeleccion, this);
     this.input.keyboard?.off('keydown-C', this.irACatalogo, this);
     this.input.keyboard?.off('keydown-R', this.irARanking, this);
+    this.input.keyboard?.off('keydown-T', this.abrirTrailer, this);
   }
 }

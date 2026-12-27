@@ -41,8 +41,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Nunca cachear llamadas a la API del ranking global
-  if (url.pathname.includes('/api/')) return;
+  // Nunca cachear llamadas a la API del ranking global ni vídeos MP4 (streaming Range en iOS/Android)
+  if (url.pathname.includes('/api/') || url.pathname.endsWith('.mp4')) return;
 
   // Bundles versionados con hash de Vite (/assets/*): inmutables -> caché primero
   if (url.pathname.includes('/assets/')) {
