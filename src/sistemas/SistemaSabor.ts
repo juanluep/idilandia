@@ -518,16 +518,25 @@ export class SistemaSabor {
       .container(inicioX, inicioY - 90, [bFondo, bTexto])
       .setDepth(76);
 
-    // Objetivo urgente cercano y siempre alcanzable en 8 s
+    // Objetivo urgente en cualquier punto accesible aleatorio de toda la oficina
     const puntoUrgente =
-      this.buscarPuntoTransitable(jugador.x, jugador.y, 140, 235) ?? {
-        x: Phaser.Math.Clamp(jugador.x + 120, 80, 1240),
+      this.buscarPuntoAleatorioAccesible(jugador.x, jugador.y, 200) ?? {
+        x: Phaser.Math.Clamp(jugador.x + 220, 80, 1240),
         y: Phaser.Math.Clamp(jugador.y, 240, 990),
       };
 
+    // Ajustar tiempo mínimo para que incluso puntos en el otro extremo de la oficina sean alcanzables
+    const distObjetivo = Phaser.Math.Distance.Between(
+      jugador.x,
+      jugador.y,
+      puntoUrgente.x,
+      puntoUrgente.y
+    );
+    const limiteSeg = Math.max(cfg.limite_s, Math.ceil(distObjetivo / 95) + 3);
+
     const zonaGraficos = escena.add.graphics().setDepth(14);
     const zonaTexto = escena.add
-      .text(puntoUrgente.x, puntoUrgente.y - 34, `¡URGENTE! ${cfg.limite_s}s`, {
+      .text(puntoUrgente.x, puntoUrgente.y - 34, `¡URGENTE! ${limiteSeg}s`, {
         fontFamily: 'monospace',
         fontSize: '10px',
         fontStyle: 'bold',
@@ -569,7 +578,7 @@ export class SistemaSabor {
       zonaGraficos,
       zonaTexto,
       flecha,
-      expiraEnMs: tiempoPartidaMs + cfg.limite_s * 1000,
+      expiraEnMs: tiempoPartidaMs + limiteSeg * 1000,
       retirandose: false,
       retiroFinMs: 0,
     };
@@ -847,6 +856,30 @@ export class SistemaSabor {
       Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲';
 
     etiqueta.setText(`${flechaDir} ${textoBase}`).setPosition(Math.round(sx), Math.round(sy)).setVisible(true);
+  }
+
+  /** Busca un punto aleatorio accesible en cualquier zona transitable de toda la oficina (incluyendo despachos) */
+  private buscarPuntoAleatorioAccesible(
+    jugadorX: number,
+    jugadorY: number,
+    distMin: number
+  ): { x: number; y: number } | null {
+    const anchoMax = this.ctx.oficina.ancho - 64;
+    const altoMax = this.ctx.oficina.alto - 64;
+
+    for (let intento = 0; intento < 60; intento++) {
+      const x = Phaser.Math.Between(64, anchoMax);
+      const y = Phaser.Math.Between(220, altoMax);
+
+      // Evitar el hueco interior cerrado tras la mesa en L de Oliver
+      if (x >= 1555 && y <= 695) continue;
+
+      if (Phaser.Math.Distance.Between(x, y, jugadorX, jugadorY) < distMin) continue;
+      if (!this.colisionaConMueble(x, y, 26)) {
+        return { x, y };
+      }
+    }
+    return null;
   }
 
   private buscarPuntoTransitable(
